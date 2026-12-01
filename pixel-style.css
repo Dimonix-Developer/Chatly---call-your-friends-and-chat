@@ -1,3 +1,4 @@
+
 /* Chatly — Google Pixel / Material You Expressive */
 :root{
   color-scheme:dark;
@@ -117,4 +118,18 @@ hr{border:0;border-top:1px solid #383840;margin:22px 0}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+
+/* Chatly 2027 */
+.year-mark{
+  display:inline-block;
+  margin-left:5px;
+  padding:3px 7px;
+  border-radius:8px;
+  background:linear-gradient(135deg,#9b7aff,#d0bcff);
+  color:#171326;
+  font-size:12px;
+  font-weight:900;
+  vertical-align:middle;
+  box-shadow:0 0 12px #9b7aff66;
 }
