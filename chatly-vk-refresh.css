@@ -1,0 +1,112 @@
+/* Chatly — VK-inspired rounded interface refresh (original Chatly styling) */
+:root{
+  --chatly-accent:#a98cff;
+  --chatly-accent-soft:#cbbaff;
+  --chatly-surface:rgba(31,32,45,.92);
+  --chatly-outline:rgba(255,255,255,.10);
+}
+body:not(.winter-theme) header{
+  background:linear-gradient(115deg,rgba(28,30,44,.96),rgba(36,32,55,.94));
+  border-bottom-color:rgba(255,255,255,.09);
+  backdrop-filter:blur(24px) saturate(145%);
+}
+.logo{display:flex;align-items:center;gap:7px;letter-spacing:-.8px}
+.year-mark{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:4px 8px;border-radius:10px;
+  background:linear-gradient(135deg,#cbbaff,#9675ec);
+  color:#26164d;font-size:11px;font-weight:900;letter-spacing:.2px;
+  box-shadow:0 4px 18px #a98cff30;
+}
+body:not(.winter-theme) .panel{
+  background:linear-gradient(145deg,rgba(34,35,49,.96),rgba(27,28,40,.96));
+  border:1px solid rgba(255,255,255,.085);
+  border-radius:26px;
+  box-shadow:0 12px 34px rgba(0,0,0,.16),inset 0 1px rgba(255,255,255,.035);
+}
+body:not(.winter-theme) input{
+  border-radius:17px;
+  border-color:rgba(255,255,255,.07);
+}
+body:not(.winter-theme) button{
+  border-radius:18px;
+  background:linear-gradient(135deg,#cbbaff,#a98cff);
+  color:#28184e;
+  box-shadow:0 5px 18px #a98cff20;
+}
+body:not(.winter-theme) button.secondary{
+  background:rgba(255,255,255,.065);
+  color:#e9e5f5;
+  border:1px solid rgba(255,255,255,.10);
+  box-shadow:none;
+}
+body:not(.winter-theme) button.danger{
+  background:linear-gradient(135deg,#ffb4ab,#e88791);
+  color:#571b25;
+}
+body:not(.winter-theme) .entry{
+  border-bottom-color:rgba(255,255,255,.075);
+}
+body:not(.winter-theme) .modalOverlay{background:rgba(8,8,15,.68)}
+body:not(.winter-theme) .errorModal{
+  border-color:rgba(255,255,255,.14);
+  background:rgba(35,35,49,.97);
+  box-shadow:0 24px 80px #0007;
+}
+body:not(.winter-theme) .modalIcon{
+  border-radius:20px;background:linear-gradient(145deg,#cbbaff,#9675ec);color:#28184e;
+}
+body:not(.winter-theme) .modalButton{
+  background:linear-gradient(135deg,#cbbaff,#a98cff);color:#28184e;border-radius:18px;
+}
+body:not(.winter-theme) .chatly-loader{
+  background:radial-gradient(ellipse at 50% 35%,#29243e 0%,#15151f 55%,#101116 100%);
+}
+body:not(.winter-theme) .loader-logo{color:#cbbaff}
+body:not(.winter-theme) .loader-spinner{border-color:#ffffff20;border-top-color:#cbbaff}
+@media(max-width:899px){
+  body:not(.winter-theme) header{padding:16px 5%}
+  body:not(.winter-theme) .panel{border-radius:23px}
+}
+@media(prefers-reduced-motion:reduce){
+  .year-mark{box-shadow:none}
+}
+
+/* Chat window: rounded message bubbles and a floating, soft composer */
+body:has(#messages):not(.winter-theme){
+  background:radial-gradient(ellipse at top,#252238 0%,#14151e 42%,#101116 100%);
+}
+body:has(#messages):not(.winter-theme) header{
+  background:rgba(27,27,40,.86);
+  border-bottom:1px solid rgba(255,255,255,.09);
+}
+body:has(#messages):not(.winter-theme) #messages{gap:10px;padding:18px 14px}
+body:has(#messages):not(.winter-theme) .message{
+  border:1px solid rgba(255,255,255,.075);
+  border-radius:22px 22px 22px 7px;
+  background:rgba(255,255,255,.075);
+  box-shadow:0 5px 18px #0002;
+}
+body:has(#messages):not(.winter-theme) .message.mine{
+  border-color:#cbbaff35;
+  border-radius:22px 22px 7px 22px;
+  background:linear-gradient(135deg,#7659b5,#59418c);
+  color:#fff;
+}
+body:has(#messages):not(.winter-theme) #composer{
+  margin:8px 10px 10px;
+  border:1px solid rgba(255,255,255,.11);
+  border-radius:25px;
+  background:rgba(28,28,41,.88);
+  box-shadow:0 10px 35px #0004;
+  backdrop-filter:blur(28px) saturate(145%);
+}
+body:has(#messages):not(.winter-theme) #messageInput{
+  border-radius:19px;background:rgba(255,255,255,.065);border-color:rgba(255,255,255,.09);
+}
+body:has(#messages):not(.winter-theme) .chat-features select{
+  border-radius:16px;background:rgba(255,255,255,.065);border-color:rgba(255,255,255,.10);
+}
+body:has(#messages):not(.winter-theme) .tools button{
+  border-radius:16px;background:rgba(255,255,255,.065);border-color:rgba(255,255,255,.09);
+}
