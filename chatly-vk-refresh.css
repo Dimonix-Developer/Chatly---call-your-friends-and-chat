@@ -110,3 +110,24 @@ body:has(#messages):not(.winter-theme) .chat-features select{
 body:has(#messages):not(.winter-theme) .tools button{
   border-radius:16px;background:rgba(255,255,255,.065);border-color:rgba(255,255,255,.09);
 }
+
+
+/* Final compatibility pass: apply the new rounded layout in both normal and winter themes. */
+body header { border-radius:0 0 24px 24px!important; }
+body .panel { border-radius:26px!important; }
+body input { border-radius:17px!important; }
+body button { border-radius:18px!important; }
+body .modalOverlay .errorModal { border-radius:28px!important; }
+body.winter-theme header { border-radius:0 0 24px 24px!important; }
+body.winter-theme .panel { border-radius:26px!important; }
+body.winter-theme input { border-radius:17px!important; }
+body.winter-theme button { border-radius:18px!important; }
+body:has(#messages) #messages { gap:10px!important; padding:18px 14px!important; }
+body:has(#messages) .message { border-radius:22px 22px 22px 7px!important; }
+body:has(#messages) .message.mine { border-radius:22px 22px 7px 22px!important; }
+body:has(#messages) #composer { margin:8px 10px 10px!important; border-radius:25px!important; }
+body:has(#messages) #messageInput { border-radius:19px!important; }
+body.winter-theme:has(#messages) .message { border-radius:22px 22px 22px 7px!important; }
+body.winter-theme:has(#messages) .message.mine { border-radius:22px 22px 7px 22px!important; }
+body.winter-theme:has(#messages) #composer { border-radius:25px!important; }
+@media(max-width:899px){ body .panel{border-radius:23px!important} }
