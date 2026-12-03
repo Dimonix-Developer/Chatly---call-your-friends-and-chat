@@ -16,6 +16,8 @@
     #back{background:#303144}
     #username{font-weight:bold;overflow-wrap:anywhere}
     #status{color:#b9b8ca;font-size:12px;margin-top:4px}
+    .presence-chat-status{font-size:12px;color:#9aa5ba;margin-top:3px}
+    .presence-chat-status.online{color:#55d99a}
     #status.blocked{color:#ff8a9a;font-weight:bold}
     #messages{min-height:calc(100dvh - 260px);padding:16px 12px;display:flex;flex-direction:column;gap:12px}
     .message{max-width:84%;padding:11px 13px;border-radius:16px;background:#252638;overflow-wrap:anywhere;align-self:flex-start}
@@ -64,6 +66,7 @@
     <button id="back" type="button">←</button>
     <div style="flex:1;min-width:0">
       <div id="username">Загрузка чата…</div>
+      <div id="presenceStatus" class="presence-chat-status">Проверяем статус…</div>
       <div id="status">Подключение к Firebase</div>
     </div>
     <button id="callButton" type="button">📞 Позвонить</button>
@@ -204,6 +207,7 @@
 
     const usernameEl = $("username");
     const statusEl = $("status");
+    const presenceStatusEl = $("presenceStatus");
     const messagesEl = $("messages");
     const noticeEl = $("notice");
     const featureRestrictionBanner = $("featureRestrictionBanner");
@@ -250,6 +254,8 @@
 
     let stopOwnProfile = null;
     let stopTargetProfile = null;
+    let presenceHeartbeat = null;
+    let presenceRefreshTimer = null;
 
     let busy = false;
     let activeCallId = null;
@@ -304,6 +310,30 @@
     $("back").addEventListener("click", () => {
       location.href = "index.html";
     });
+
+    function profileIsOnline(profile = {}) {
+      const value = profile.lastSeen;
+      const seen = value?.toMillis?.() || (typeof value?.seconds === "number" ? value.seconds * 1000 : 0);
+      return seen > 0 && Date.now() - seen < 120000;
+    }
+    function renderTargetPresence() {
+      if (!presenceStatusEl) return;
+      const online = profileIsOnline(targetUser || {});
+      presenceStatusEl.textContent = online ? "● В сети" : "○ Не в сети";
+      presenceStatusEl.classList.toggle("online", online);
+    }
+    function startPresence(user) {
+      if (presenceHeartbeat) clearInterval(presenceHeartbeat);
+      presenceHeartbeat = null;
+      if (!user) return;
+      const touch = () => {
+        if (auth.currentUser?.uid !== user.uid) return;
+        updateDoc(doc(db, "users", user.uid), { lastSeen: serverTimestamp() })
+          .catch(error => console.warn("Presence update:", error));
+      };
+      touch();
+      presenceHeartbeat = setInterval(touch, 30000);
+    }
 
     function showEmpty(message) {
       messagesEl.replaceChildren();
@@ -1395,6 +1425,9 @@
 
       currentUser = user;
       targetUser = null;
+      startPresence(user);
+      if (presenceRefreshTimer) clearInterval(presenceRefreshTimer);
+      presenceRefreshTimer = setInterval(renderTargetPresence, 15000);
 
       ownBanned = false;
       targetBanned = false;
@@ -1443,6 +1476,7 @@
 
         usernameEl.textContent =
           targetUser.username || "Собеседник";
+        renderTargetPresence();
 
         ownBanned = ownSnapshot.data().banned === true;
         targetBanned = targetSnapshot.data().banned === true;
@@ -1474,6 +1508,7 @@
 
             usernameEl.textContent =
               targetUser.username || "Собеседник";
+            renderTargetPresence();
 
             updateAccessState();
           },
@@ -1504,6 +1539,8 @@
 
       if (stopOwnProfile) stopOwnProfile();
       if (stopTargetProfile) stopTargetProfile();
+      if (presenceHeartbeat) clearInterval(presenceHeartbeat);
+      if (presenceRefreshTimer) clearInterval(presenceRefreshTimer);
 
       cleanupPeer();
     });
