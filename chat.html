@@ -550,6 +550,13 @@
           });
         }
 
+        // Если переписка открыта на экране, новые входящие сообщения сразу считаются прочитанными.
+        if (document.visibilityState === "visible" && document.hasFocus()) {
+          updateDoc(doc(db, "chats", chatId), {
+            [`lastReadBy.${currentUser.uid}`]: serverTimestamp()
+          }).catch(error => console.warn("Could not update read marker:", error));
+        }
+
         const orderedMessages = snapshot.docs.slice().sort((a, b) => {
           const aTime = a.data().createdAt?.toMillis?.() || 0;
           const bTime = b.data().createdAt?.toMillis?.() || 0;
