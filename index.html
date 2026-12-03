@@ -7,7 +7,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <title>Chatly – чаты и сообщения</title>
   <link rel="stylesheet" href="./pixel-style.css">
-  <link rel="stylesheet" href="./chatly-desktop-layout.css?v=2">
+  <link rel="stylesheet" href="./chatly-desktop-layout.css?v=3">
 
   <style>
     *{box-sizing:border-box}
@@ -907,7 +907,8 @@ body.winter-theme .panel:active{transform:scale(.992)}
   observer.observe(document.body,{attributes:true,attributeFilter:["class"]});
 })();
 </script>
-<script src="./chatly-desktop-layout.js?v=3"></script>
+<script src="./chatly-desktop-layout.js?v=4"></script>
+<script src="./chatly-refresh-control.js?v=1"></script>
 <style id="chatly-monochrome-buttons-final">
 /* Final monochrome override, after all page styles. */
 body button, body.winter-theme button, body:has(#messages) button,
@@ -928,6 +929,21 @@ body button.danger,body button.success,body.winter-theme button.danger,body.wint
 }
 body button:not(:disabled):hover {background:#3a3c43!important;background-image:none!important;color:#fff!important}
 body button:focus-visible {outline:2px solid #fff!important;outline-offset:2px!important}
+</style>
+<style id="chatly-refresh-slider-style">
+#chatlyRefreshModal{display:none;position:fixed;inset:0;z-index:3000;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.68);backdrop-filter:blur(10px)}
+#chatlyRefreshModal.open{display:flex}
+.chatly-refresh-card{position:relative;width:min(420px,100%);padding:28px 24px 24px;border:1px solid rgba(255,255,255,.16);border-radius:26px;background:linear-gradient(145deg,#202127,#090a0d);color:#fff;text-align:center;box-shadow:0 24px 80px #0009}
+.chatly-refresh-close{position:absolute;right:13px;top:10px;width:36px!important;height:36px!important;padding:0!important;border-radius:50%!important;font-size:23px!important}
+.chatly-refresh-symbol{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 15px;border-radius:19px;background:#fff;color:#090a0d;font-size:34px;font-weight:800}
+.chatly-refresh-card h2{margin:0 0 8px;color:#fff}.chatly-refresh-card p{color:#c6c7cc;font-size:14px;line-height:1.5}
+.chatly-refresh-track{position:relative;margin:25px 0 12px;padding:8px 12px;border:1px solid rgba(255,255,255,.14);border-radius:30px;background:#111216}
+#chatlyRefreshSlider{display:block;width:100%;height:34px;margin:0;appearance:none;background:linear-gradient(to right,#fff 0%,#fff var(--progress,0%),#3a3b42 var(--progress,0%),#3a3b42 100%);border-radius:20px;outline:none;cursor:grab}
+#chatlyRefreshSlider::-webkit-slider-thumb{appearance:none;width:32px;height:32px;border:3px solid #111;background:#fff;border-radius:50%;box-shadow:0 2px 12px #fff5}
+#chatlyRefreshSlider::-moz-range-thumb{width:26px;height:26px;border:3px solid #111;background:#fff;border-radius:50%;box-shadow:0 2px 12px #fff5}
+#chatlyRefreshSlider:disabled{opacity:.7;cursor:wait}
+#chatlyRefreshStatus{font-size:13px;color:#e5e5e8;min-height:20px}
+@media(max-width:899px){#chatlyRefreshButton{font-size:12px;padding:8px 9px!important}.chatly-refresh-card{padding:26px 18px 22px}}
 </style>
 </body>
 </html>
