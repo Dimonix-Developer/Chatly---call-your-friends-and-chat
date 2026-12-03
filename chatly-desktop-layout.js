@@ -1,107 +1,56 @@
-
-/* Chatly Mobile Navigation — FIX 2 */
+/* Chatly responsive navigation: TikTok-inspired desktop sidebar + mobile bottom bar. */
 (() => {
-  const mq = window.matchMedia("(max-width: 899px)");
-  const NAV_ID = "chatly-mobile-nav";
-
-  function goTo(id, focus = false) {
-    const element = document.getElementById(id);
-
-    if (!element) {
-      console.warn("Chatly navigation: element not found:", id);
-      return;
-    }
-
-    element.scrollIntoView({
-      behavior: "smooth",
-      block: "center"
-    });
-
-    if (focus) {
-      setTimeout(() => element.focus(), 400);
-    }
-  }
-
-  function goSearch() {
-    goTo("searchUsername", true);
-  }
-
-  function goRecent() {
-    goTo("recentUsersList");
-  }
-
-  function goNotifications() {
-    goTo("notificationStatus");
-  }
-
-  function goProfile() {
-    const target =
-      document.getElementById("accountOptionsPanel") ||
-      document.getElementById("profileSetupPanel");
-
-    if (target) {
-      target.scrollIntoView({
-        behavior: "smooth",
-        block: "start"
-      });
-    }
-  }
-
-  const items = [
-    ["Главная", "⌂", () => {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }],
-    ["Поиск", "⌕", goSearch],
-    ["Недавние", "◷", goRecent],
-    ["Уведомления", "♧", goNotifications],
-    ["Профиль", "☻", goProfile]
+  const desktop = window.matchMedia("(min-width: 900px)");
+  const mobile = window.matchMedia("(max-width: 899px)");
+  const desktopId = "chatlyDesktopSidebar";
+  const mobileId = "chatly-mobile-nav";
+  const destinations = [
+    {label:"Главная",icon:"⌂",target:"appPanel",action:()=>window.scrollTo({top:0,behavior:"smooth"})},
+    {label:"Поиск",icon:"⌕",target:"searchUsername",action:()=>scrollTarget("searchUsername",true)},
+    {label:"Недавние",icon:"◷",target:"recentUsersList",action:()=>scrollTarget("recentUsersList")},
+    {label:"Уведомления",icon:"♧",target:"notificationStatus",action:()=>scrollTarget("notificationStatus")},
+    {label:"Профиль",icon:"☻",target:"accountOptionsPanel",action:()=>scrollTarget("accountOptionsPanel")}
   ];
-
-  function createNavigation() {
-    document.getElementById(NAV_ID)?.remove();
-
-    if (!mq.matches) return;
-
-    const nav = document.createElement("nav");
-    nav.id = NAV_ID;
-    nav.className = "chatly-mobile-nav";
-
-    items.forEach(([label, icon, action], index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-
-      button.innerHTML = `
-        <span class="nav-icon">${icon}</span>
-        <span class="nav-label">${label}</span>
-      `;
-
-      if (index === 0) button.classList.add("active");
-
-      button.addEventListener("click", () => {
-        action();
-
-        nav.querySelectorAll("button").forEach(item => {
-          item.classList.remove("active");
-        });
-
-        button.classList.add("active");
-      });
-
-      nav.appendChild(button);
+  function scrollTarget(id,focus){
+    const el=document.getElementById(id);if(!el)return;
+    el.scrollIntoView({behavior:"smooth",block:"center"});
+    if(focus&&el.focus)window.setTimeout(()=>el.focus(),350);
+  }
+  function addButton(parent,item,isMobile){
+    const b=document.createElement("button");b.type="button";
+    b.className=isMobile?"chatly-mobile-nav-button":"chatly-sidebar-link";
+    b.dataset.target=item.target;
+    b.innerHTML='<span class="chatly-sidebar-icon" aria-hidden="true">'+item.icon+'</span><span class="chatly-nav-label">'+item.label+'</span>';
+    b.addEventListener("click",()=>{
+      item.action();
+      parent.querySelectorAll("button").forEach(x=>{x.classList.remove("is-active","active");x.setAttribute("aria-current","false");});
+      b.classList.add(isMobile?"active":"is-active");b.setAttribute("aria-current","page");
     });
-
-    document.body.appendChild(nav);
+    parent.appendChild(b);
   }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", createNavigation);
-  } else {
-    createNavigation();
+  function sync(){
+    const app=document.getElementById("appPanel"),logged=app&&!app.classList.contains("hidden");
+    [desktopId,mobileId].forEach(id=>{const nav=document.getElementById(id);if(nav)nav.classList.toggle("chatly-nav-hidden",!logged);});
   }
-
-  if (mq.addEventListener) {
-    mq.addEventListener("change", createNavigation);
-  } else {
-    window.addEventListener("resize", createNavigation);
+  function render(){
+    document.getElementById(desktopId)?.remove();
+    document.getElementById(mobileId)?.remove();
+    if(desktop.matches){
+      const nav=document.createElement("nav");nav.id=desktopId;nav.setAttribute("aria-label","Основная навигация");
+      const brand=document.createElement("div");brand.className="chatly-sidebar-brand";brand.textContent="Chatly";nav.appendChild(brand);
+      const caption=document.createElement("div");caption.className="chatly-sidebar-caption";caption.textContent="Меню";nav.appendChild(caption);
+      destinations.forEach((item,i)=>{addButton(nav,item,false);if(i===0)nav.lastElementChild.classList.add("is-active");});
+      document.body.insertBefore(nav,document.querySelector("main"));
+    } else {
+      const nav=document.createElement("nav");nav.id=mobileId;nav.setAttribute("aria-label","Основная навигация");
+      destinations.forEach((item,i)=>{addButton(nav,item,true);if(i===0)nav.lastElementChild.classList.add("active");});
+      document.body.appendChild(nav);
+    }
+    sync();
   }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",render,{once:true});else render();
+  [desktop,mobile].forEach(q=>{if(q.addEventListener)q.addEventListener("change",render);else window.addEventListener("resize",render);});
+  const app=document.getElementById("appPanel");
+  if(app)new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:["class"]});
+  window.addEventListener("pageshow",sync);
 })();
