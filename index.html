@@ -194,7 +194,6 @@
     <p>Здесь только пользователи, которых ты искал.</p>
     <div id="recentUsersList"></div>
     <p id="recentUsersStatus" class="status">Пока никого нет.</p>
-    <button id="clearRecentBtn" class="secondary">Очистить историю</button>
 
 
 <div id="accountErrorModal" class="modalOverlay hidden" role="dialog" aria-modal="true" aria-labelledby="accountErrorTitle" aria-describedby="accountErrorMessage">
@@ -364,19 +363,43 @@ function addUserRow(container,username,uid,subtitle,profile={}){
   button.addEventListener("click",()=>{if(auth.currentUser&&uid)location.href="chat.html?uid="+encodeURIComponent(uid);});
   info.append(name,detail);row.append(info,button);container.append(row);
 }
-function storageKey(){return auth.currentUser?"chatly_recent_usernames_"+auth.currentUser.uid:null;}
-function getRecent(){
-  try{return JSON.parse(localStorage.getItem(storageKey())||"[]").filter(x=>x&&x.uid&&x.username);}
-  catch{return [];}
+let recentCloudItems=[];
+let recentCloudLoaded=false;
+let stopRecentListener=null;
+function startRecentSync(user){
+  if(stopRecentListener){stopRecentListener();stopRecentListener=null;}
+  recentCloudItems=[];recentCloudLoaded=false;
+  if(!user){renderRecent();return;}
+  const recentRef=doc(db,"users",user.uid,"recentSearches","list");
+  stopRecentListener=onSnapshot(recentRef,snap=>{
+    recentCloudItems=snap.exists()&&Array.isArray(snap.data().items)?snap.data().items.filter(x=>x&&x.uid&&x.username).slice(0,20):[];
+    recentCloudLoaded=true;
+    renderRecent();
+  },error=>{
+    console.error("Recent history sync:",error);
+    recentCloudLoaded=true;
+    $("recentUsersStatus").textContent="Не удалось синхронизировать историю с Firebase: "+errorText(error);
+  });
 }
-function saveRecent(username,uid){
-  const key=storageKey();if(!key)return;
-  const list=getRecent().filter(x=>x.uid!==uid);list.unshift({username,uid});
-  localStorage.setItem(key,JSON.stringify(list.slice(0,20)));renderRecent();
+async function saveRecent(username,uid){
+  const user=auth.currentUser;if(!user)return;
+  const recentRef=doc(db,"users",user.uid,"recentSearches","list");
+  try{
+    const snap=await getDoc(recentRef);
+    const current=snap.exists()&&Array.isArray(snap.data().items)?snap.data().items.filter(x=>x&&x.uid&&x.username):[];
+    const items=current.filter(x=>x.uid!==uid);
+    items.unshift({username,uid});
+    await setDoc(recentRef,{items:items.slice(0,20),updatedAt:serverTimestamp()},{merge:true});
+  }catch(error){
+    console.error("Save recent search:",error);
+    $("recentUsersStatus").textContent="Ник найден, но историю не удалось сохранить в Firebase: "+errorText(error);
+  }
 }
 async function renderRecent(){
   const version=++recentVersion;const list=$("recentUsersList");list.replaceChildren();
-  const recent=getRecent();
+  if(!auth.currentUser){$("recentUsersStatus").textContent="Войди, чтобы увидеть историю поиска.";return;}
+  if(!recentCloudLoaded){$("recentUsersStatus").textContent="Синхронизируем историю с Firebase…";return;}
+  const recent=recentCloudItems;
   if(!recent.length){$("recentUsersStatus").textContent="Пока никого нет. Найди пользователя выше.";return;}
   $("recentUsersStatus").textContent="Загружаем историю…";
   for(const item of recent){
@@ -386,9 +409,8 @@ async function renderRecent(){
       addUserRow(list,snap.exists()?(snap.data().username||item.username):item.username,item.uid,"Недавно искал",snap.exists()?snap.data():{});
     }catch{if(version!==recentVersion)return;addUserRow(list,item.username,item.uid,"Недавно искал",{});}
   }
-  if(version===recentVersion)$("recentUsersStatus").textContent="Последние найденные пользователи";
+  if(version===recentVersion)$("recentUsersStatus").textContent="История поиска синхронизирована с Firebase";
 }
-$("clearRecentBtn").addEventListener("click",()=>{const key=storageKey();if(key)localStorage.removeItem(key);renderRecent();});
 
 /* СОЗДАНИЕ ПРОФИЛЯ ДЛЯ НОВЫХ GOOGLE/PHONE АККАУНТОВ */
 async function ensureProfileOrAskUsername(user){
@@ -709,7 +731,7 @@ async function searchUser(){
     if(!profileSnap.exists()){$("searchStatus").textContent="Профиль не найден.";return;}
     const profile=profileSnap.data();
     addUserRow($("searchResult"),profile.username||username,uid,profile.banned===true?"⛔ Аккаунт заблокирован":"Личная переписка без заявок в друзья",profile);
-    saveRecent(profile.username||username,uid);$("searchStatus").textContent="";
+    await saveRecent(profile.username||username,uid);$("searchStatus").textContent="";
   }catch(e){if(version===searchVersion)$("searchStatus").textContent=errorText(e);}
   finally{if(version===searchVersion)$("searchBtn").disabled=false;}
 }
@@ -760,6 +782,7 @@ onAuthStateChanged(auth,async user=>{
     $("adminPanel").classList.toggle("hidden",!user||user.uid!==ADMIN_UID);
 
     if(!user){
+      startRecentSync(null);
       setProfileSectionsVisible(false);
       renderMyName("",{});
       $("recentUsersStatus").textContent="Войди, чтобы увидеть историю поиска.";
@@ -772,7 +795,8 @@ onAuthStateChanged(auth,async user=>{
 
     updateNotificationStatus();
     renderMyName(user.displayName||"пользователь",{});
-    $("recentUsersStatus").textContent="Загружаем историю…";
+    startRecentSync(user);
+    $("recentUsersStatus").textContent="Синхронизируем историю с Firebase…";
     $("verificationStatus").textContent="Проверяем статус…";
 
     const profileSnap=await getDoc(doc(db,"users",user.uid));
