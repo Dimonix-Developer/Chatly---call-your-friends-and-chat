@@ -948,6 +948,48 @@ body button.danger,body button.success,body.winter-theme button.danger,body.wint
 body button:not(:disabled):hover {background:#3a3c43!important;background-image:none!important;color:#fff!important}
 body button:focus-visible {outline:2px solid #fff!important;outline-offset:2px!important}
 </style>
+<style id="chatly-classic-button-colors">
+/* When the new interface is off, restore Chatly's original blue-violet button colors. */
+body:not(.chatly-new-interface) button,
+body:not(.chatly-new-interface).winter-theme button,
+body:not(.chatly-new-interface):has(#messages) button,
+body:not(.chatly-new-interface) .modalButton,
+body:not(.chatly-new-interface) button#send,
+body:not(.chatly-new-interface) button#chatlyIdBtn {
+  background:linear-gradient(135deg,#7588ff,#aebaff)!important;
+  background-image:linear-gradient(135deg,#7588ff,#aebaff)!important;
+  color:#fff!important;
+  border:1px solid rgba(205,214,255,.24)!important;
+  box-shadow:0 3px 12px rgba(117,136,255,.20)!important;
+}
+body:not(.chatly-new-interface) button.secondary,
+body:not(.chatly-new-interface) .secondary,
+body:not(.chatly-new-interface):has(#messages) .tools button,
+body:not(.chatly-new-interface):has(#messages) button#back {
+  background:rgba(117,136,255,.15)!important;
+  background-image:none!important;
+  color:#d5dcff!important;
+  border:1px solid rgba(154,169,255,.30)!important;
+  box-shadow:none!important;
+}
+body:not(.chatly-new-interface) button.danger {
+  background:linear-gradient(135deg,#d95b72,#b83e5a)!important;
+  background-image:linear-gradient(135deg,#d95b72,#b83e5a)!important;
+  color:#fff!important;border-color:rgba(255,180,190,.25)!important;
+}
+body:not(.chatly-new-interface) button.success {
+  background:linear-gradient(135deg,#278d73,#36aa8b)!important;
+  background-image:linear-gradient(135deg,#278d73,#36aa8b)!important;
+  color:#fff!important;border-color:rgba(130,235,200,.22)!important;
+}
+body:not(.chatly-new-interface) button:not(:disabled):hover,
+body:not(.chatly-new-interface) .modalButton:hover {
+  filter:brightness(1.08)!important;
+}
+body:not(.chatly-new-interface) button:focus-visible {
+  outline:2px solid #aebaff!important;outline-offset:2px!important;
+}
+</style>
 <style id="chatly-refresh-slider-style">
 #chatlyRefreshModal{display:none;position:fixed;inset:0;z-index:3000;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.68);backdrop-filter:blur(10px)}
 #chatlyRefreshModal.open{display:flex}
