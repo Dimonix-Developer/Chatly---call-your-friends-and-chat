@@ -69,6 +69,8 @@
     .chat-entry-action{display:flex;align-items:center;gap:9px;flex-shrink:0}
     .chat-entry-action button{width:auto;min-width:88px;margin:0}
     .chat-unread-dot{width:11px;height:11px;border-radius:50%;background:#7d91ff;box-shadow:0 0 0 4px rgba(125,145,255,.15);display:inline-block}
+  
+#globalMaintenanceScreen{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;padding:24px;background:#101522;color:#f5f7ff;text-align:center}#globalMaintenanceScreen.visible{display:flex}#globalMaintenanceScreen .maintenanceCard{width:min(520px,100%);padding:30px;border:1px solid #465477;border-radius:22px;background:#1a2233}#globalMaintenanceScreen h1{font-size:26px;margin:0 0 12px}#globalMaintenanceScreen p{color:#bdc8e0;line-height:1.6}
   </style>
   <link rel="stylesheet" href="./chatly-vk-refresh.css?v=7">
   <style id="chatly-interface-toggle-style">
@@ -93,6 +95,8 @@
 </style>
 </head>
 <body>
+<div id="globalMaintenanceScreen" role="status" aria-live="polite"><div class="maintenanceCard"><div style="font-size:42px">🛠️</div><h1>Chatly на техническом обслуживании</h1><p>Мы временно проводим технические работы. Пожалуйста, зайди позже.</p></div></div>
+
 
 <div id="chatlyLoader" class="chatly-loader">
   <div class="loader-logo">Chatly 💜</div>
@@ -249,6 +253,12 @@
     <div class="featureAdminRow"><button id="blockCallsBtn" class="danger">🚫 Запретить звонки</button><button id="allowCallsBtn" class="success">Разрешить звонки</button></div>
     <div class="featureAdminRow"><button id="blockMediaBtn" class="danger">🚫 Запретить фото</button><button id="allowMediaBtn" class="success">Разрешить фото</button></div>
     <p id="featureAdminStatus" class="status" role="status"></p>
+
+    <hr><h3>🌐 Глобальные команды</h3>
+    <p>Введи команду для всех пользователей. Примеры: <b>all verified on</b>, <b>all tiktok on</b>, <b>all maintenance on</b>.</p>
+    <input id="globalCommandInput" placeholder="Например: all verified on" maxlength="80" autocomplete="off">
+    <button id="runGlobalCommandBtn" class="success">▶ Выполнить для всех</button>
+    <p id="globalCommandStatus" class="status" role="status"></p>
     <hr><h3>📨 Апелляции пользователей</h3>
     <button id="refreshAppealsBtn" class="secondary">Обновить апелляции</button>
     <div id="appealsList"></div>
@@ -317,6 +327,17 @@ const ADMIN_UID="71glZGFXSrYum2HdrgG7wOENrC72";
 const app=initializeApp(firebaseConfig);
 const auth=getAuth(app);
 const db=getFirestore(app);
+let globalMaintenanceEnabled=false;
+function renderGlobalMaintenance(){
+  const screen=$("globalMaintenanceScreen");
+  if(!screen)return;
+  screen.classList.toggle("visible",globalMaintenanceEnabled&&auth.currentUser?.uid!==ADMIN_UID);
+}
+onSnapshot(doc(db,"systemSettings","global"),snap=>{
+  globalMaintenanceEnabled=snap.exists()&&snap.data().maintenance===true;
+  renderGlobalMaintenance();
+},error=>console.error("Maintenance status:",error));
+
 const $=id=>document.getElementById(id);
 
 function hideChatlyLoader(){
@@ -952,6 +973,52 @@ for(const [id,badge,enabled] of [
   ["giveDeveloper","developer",true],["removeDeveloper","developer",false]
 ])$(id).addEventListener("click",()=>setBadge(badge,enabled));
 
+
+/* ГЛОБАЛЬНЫЕ КОМАНДЫ АДМИНИСТРАТОРА */
+async function runGlobalCommand(){
+  const input=$("globalCommandInput"),status=$("globalCommandStatus"),button=$("runGlobalCommandBtn");
+  if(auth.currentUser?.uid!==ADMIN_UID){status.textContent="⛔ Нет прав администратора.";return;}
+  const parts=input.value.trim().toLowerCase().split(/\\s+/);
+  if(parts[0]!=="all"){status.textContent="Команда должна начинаться с all.";return;}
+  if(parts[1]==="maintenance"&&(parts[2]==="on"||parts[2]==="off")&&parts.length===3){
+    button.disabled=true;status.textContent="Меняем режим обслуживания…";
+    try{
+      await setDoc(doc(db,"systemSettings","global"),{maintenance:parts[2]==="on",updatedAt:serverTimestamp(),updatedBy:ADMIN_UID},{merge:true});
+      status.textContent=parts[2]==="on"?"🛠️ Техническое обслуживание включено для всех пользователей.":"✅ Техническое обслуживание выключено.";
+    }catch(error){status.textContent="Не удалось изменить режим: "+errorText(error);}
+    finally{button.disabled=false;}
+    return;
+  }
+  const badge=parts[1],enabled=parts[2]==="on";
+  if(parts.length!==3||!["verified","tiktok","youtube","developer"].includes(badge)||!["on","off"].includes(parts[2])){
+    status.textContent="Неизвестная команда. Примеры: all verified on/off, all tiktok on/off, all maintenance on/off.";return;
+  }
+  button.disabled=true;status.textContent="Получаем список пользователей…";
+  try{
+    const users=await getDocs(collection(db,"users"));
+    const docs=users.docs;let changed=0;
+    for(let i=0;i<docs.length;i+=450){
+      const batch=writeBatch(db);
+      for(const userDoc of docs.slice(i,i+450)){
+        const data=userDoc.data();
+        if(badge==="verified")batch.update(userDoc.ref,{verified:enabled});
+        else{
+          const current=Array.isArray(data.badges)?data.badges:[];
+          const next=enabled?[...new Set([...current,badge])]:current.filter(x=>x!==badge);
+          batch.update(userDoc.ref,{badges:next});
+        }
+        changed++;
+      }
+      await batch.commit();
+    }
+    const label={verified:"синяя галочка",tiktok:"бейдж TikTok",youtube:"бейдж YouTube",developer:"бейдж разработчика"}[badge];
+    status.textContent="✅ "+(enabled?"Выдана":"Снята")+" "+label+" у пользователей: "+changed+".";
+  }catch(error){status.textContent="Глобальная команда не выполнена: "+errorText(error);}
+  finally{button.disabled=false;}
+}
+$("runGlobalCommandBtn").addEventListener("click",runGlobalCommand);
+$("globalCommandInput").addEventListener("keydown",event=>{if(event.key==="Enter")runGlobalCommand();});
+
 /* АДМИН: БЛОКИРОВКА */
 async function setUserBan(enabled){
   const status=$("banAdminStatus"),banButton=$("banUserBtn"),unbanButton=$("unbanUserBtn");
@@ -1121,6 +1188,7 @@ onAuthStateChanged(auth,async user=>{
     $("searchStatus").textContent="";
     $("recentUsersList").replaceChildren();
     $("adminPanel").classList.toggle("hidden",!user||user.uid!==ADMIN_UID);
+    renderGlobalMaintenance();
 
     if(!user){
       $("accountRestrictionPanel").classList.add("hidden");
