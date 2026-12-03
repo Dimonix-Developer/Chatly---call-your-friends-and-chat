@@ -279,7 +279,8 @@ body.chatly-logged-out #authPanel #authStatus{display:none!important}
 
 /* Sidebar becomes the full-height left rail; move the 2027 mark into it. */
 @media (min-width: 900px) {
-  body > header .logo { display: none !important; }
+  body.chatly-new-interface > header .logo { display: none !important; }
+  body:not(.chatly-new-interface) > header .logo { display: block !important; }
   #chatlyDesktopSidebar {
     position: fixed !important;
     left: 0;
