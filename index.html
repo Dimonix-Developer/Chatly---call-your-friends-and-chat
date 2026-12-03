@@ -36,6 +36,8 @@
     .badgeControls button{font-size:14px}hr{border-color:#303b55;margin:22px 0}
     .banInfo{padding:12px;margin-top:12px;border-radius:12px;background:#30202a;border:1px solid #704052;color:#ffc8d2;font-size:13px;line-height:1.5}
     #accountRestrictionPanel{width:min(650px,94%);margin:24px auto;padding:22px;border:1px solid #704052;border-radius:22px;background:#241a25}
+    #featureRestrictionHomeBanner{display:none;width:min(650px,94%);margin:14px auto;padding:12px 15px;border:1px solid #735b9a;border-radius:14px;background:#28213a;color:#e6d9ff;font-size:13px;line-height:1.5}
+    #featureRestrictionHomeBanner.visible{display:block}
     #accountRestrictionPanel h2{color:#ffd4dc}
     #restrictionFeatureList{line-height:1.8;color:#f0dbe0}
     #appealMessage{width:100%;min-height:100px;padding:12px;margin-top:12px;border:1px solid #704052;border-radius:12px;background:#15131a;color:#fff;font:inherit;resize:vertical}
@@ -163,6 +165,7 @@
   </div>
 </section>
 
+<div id="featureRestrictionHomeBanner" role="status" aria-live="polite"></div>
 <section id="accountRestrictionPanel" class="hidden" aria-live="polite">
   <h2 id="restrictionTitle">⛔ Доступ к аккаунту ограничен</h2>
   <p id="restrictionMessage">Функции аккаунта заблокированы администратором.</p>
@@ -1116,6 +1119,7 @@ onAuthStateChanged(auth,async user=>{
 
     if(!user){
       $("accountRestrictionPanel").classList.add("hidden");
+      $("featureRestrictionHomeBanner").classList.remove("visible");
       startIncomingCallNotifications(null);
       startIncomingMessageNotifications(null);
       startRecentSync(null);
@@ -1158,6 +1162,12 @@ onAuthStateChanged(auth,async user=>{
       return;
     }
     $("accountRestrictionPanel").classList.add("hidden");
+    const blockedFeatures=Array.isArray(profileSnap.data().blockedFeatures)?profileSnap.data().blockedFeatures:[];
+    const blockedLabels={messages:"отправка сообщений",calls:"звонки",media:"отправка фотографий"};
+    const blockedText=blockedFeatures.filter(x=>blockedLabels[x]).map(x=>blockedLabels[x]);
+    const featureBanner=$("featureRestrictionHomeBanner");
+    featureBanner.textContent=blockedText.length?"⚠️ Функции аккаунта ограничены администратором: "+blockedText.join(", ")+".":"";
+    featureBanner.classList.toggle("visible",blockedText.length>0);
     if(!profileSnap.exists()||!profileSnap.data().username){
       setProfileSectionsVisible(false);
       $("profileSetupPanel").classList.remove("hidden");
