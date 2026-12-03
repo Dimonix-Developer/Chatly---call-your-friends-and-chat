@@ -131,3 +131,125 @@ body.winter-theme:has(#messages) .message { border-radius:22px 22px 22px 7px!imp
 body.winter-theme:has(#messages) .message.mine { border-radius:22px 22px 7px 22px!important; }
 body.winter-theme:has(#messages) #composer { border-radius:25px!important; }
 @media(max-width:899px){ body .panel{border-radius:23px!important} }
+
+/* Chatly — VK mobile redesign inspired pass (Dec 2026)
+   Content-first layout, compact squared geometry, translucent chat surfaces. */
+:root{
+  --chatly-accent:#a98cff;
+  --chatly-accent-soft:#cbbaff;
+  --chatly-vk-surface:rgba(30,31,43,.94);
+  --chatly-vk-line:rgba(255,255,255,.09);
+}
+body header,
+body.winter-theme header{
+  border-radius:0!important;
+  background:rgba(24,25,36,.94)!important;
+  border-bottom:1px solid var(--chatly-vk-line)!important;
+  box-shadow:none!important;
+  backdrop-filter:blur(20px) saturate(130%);
+}
+body .panel,
+body.winter-theme .panel{
+  border-radius:16px!important;
+  box-shadow:0 3px 14px rgba(0,0,0,.12)!important;
+  border-color:var(--chatly-vk-line)!important;
+}
+body input,
+body button,
+body.winter-theme input,
+body.winter-theme button{
+  border-radius:12px!important;
+}
+body button{
+  background:#b9a2ff!important;
+  color:#251846!important;
+  box-shadow:none!important;
+  transition:background .16s ease,transform .16s ease,opacity .16s ease;
+}
+body button.secondary,
+body.winter-theme button.secondary,
+body:has(#messages) .tools button{
+  background:rgba(255,255,255,.075)!important;
+  color:#f0eef8!important;
+  border:1px solid var(--chatly-vk-line)!important;
+}
+body button:not(:disabled):active{transform:scale(.97)}
+body button:focus-visible,
+body input:focus-visible,
+body select:focus-visible{
+  outline:2px solid #cbbaff!important;
+  outline-offset:2px;
+}
+body .entry{
+  padding:10px 0!important;
+  gap:10px!important;
+  border-bottom-color:var(--chatly-vk-line)!important;
+}
+body .badge{border-radius:7px!important}
+body .year-mark{border-radius:7px!important;box-shadow:none!important}
+body .errorModal,
+body .modalOverlay .errorModal{border-radius:18px!important}
+body .modalIcon{border-radius:12px!important}
+body .modalButton{border-radius:12px!important}
+
+/* Conversation: messages become light translucent layers, not oversized bubbles. */
+body:has(#messages),
+body.winter-theme:has(#messages){
+  background:#111219!important;
+}
+body:has(#messages) header{
+  border-radius:0!important;
+  background:rgba(25,26,37,.96)!important;
+}
+body:has(#messages) #messages{
+  gap:8px!important;
+  padding:14px 12px!important;
+}
+body:has(#messages) .message,
+body.winter-theme:has(#messages) .message{
+  border:1px solid rgba(255,255,255,.075)!important;
+  border-radius:16px 16px 16px 5px!important;
+  background:rgba(255,255,255,.075)!important;
+  box-shadow:none!important;
+  max-width:min(86%,560px)!important;
+}
+body:has(#messages) .message.mine,
+body.winter-theme:has(#messages) .message.mine{
+  border:1px solid rgba(203,186,255,.20)!important;
+  border-radius:16px 16px 5px 16px!important;
+  background:rgba(150,120,220,.25)!important;
+  color:#fff!important;
+}
+body:has(#messages) #composer,
+body.winter-theme:has(#messages) #composer{
+  margin:6px 8px 8px!important;
+  padding:10px!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  border-radius:18px!important;
+  background:rgba(28,29,40,.94)!important;
+  box-shadow:0 6px 24px rgba(0,0,0,.22)!important;
+  backdrop-filter:blur(22px) saturate(135%);
+}
+body:has(#messages) #messageInput,
+body:has(#messages) .chat-features select{
+  border-radius:12px!important;
+  background:rgba(255,255,255,.06)!important;
+  border-color:rgba(255,255,255,.10)!important;
+}
+body:has(#messages) #send{
+  background:#b9a2ff!important;
+  color:#251846!important;
+}
+body:has(#messages) #callPanel{
+  border-radius:16px!important;
+  background:rgba(255,255,255,.06)!important;
+}
+@media(max-width:600px){
+  body main{width:calc(100% - 24px)!important;margin:14px auto!important}
+  body .panel{padding:15px!important}
+  body:has(#messages) #composer{margin:4px 5px 6px!important}
+  body:has(#messages) .message{max-width:90%!important}
+}
+@media(prefers-reduced-motion:reduce){
+  body button{transition:none!important}
+}
