@@ -7,7 +7,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <title>Chatly – чаты и сообщения</title>
   <link rel="stylesheet" href="./pixel-style.css">
-  <link rel="stylesheet" href="./chatly-desktop-layout.css?v=3">
+  <link rel="stylesheet" href="./chatly-desktop-layout.css?v=4">
 
   <style>
     *{box-sizing:border-box}
@@ -723,6 +723,7 @@ async function refreshAccountUI(user){
 
 /* ПРОВЕРКА АВТОРИЗАЦИИ */
 onAuthStateChanged(auth,async user=>{
+  document.body.classList.toggle("chatly-logged-out",!user);
   const version=++authVersion;
   searchVersion++;
   recentVersion++;
