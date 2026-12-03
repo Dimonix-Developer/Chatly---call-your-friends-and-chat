@@ -548,6 +548,9 @@
       const wasBlocked = accessBlocked;
       accessBlocked = false;
 
+      if (ownBlockedFeatures.includes("calls") && (activeCallId || peer || localStream)) {
+        resetCallUI("Звонки заблокированы администратором.");
+      }
       setComposerEnabled(true);
 
       if (wasBlocked) {
@@ -682,8 +685,8 @@
     async function sendText(event) {
       event.preventDefault();
 
-      if (accessBlocked || ownBanned || targetBanned) {
-        notice("Отправка сообщений недоступна: аккаунт заблокирован.", true);
+      if (accessBlocked || ownBanned || targetBanned || ownBlockedFeatures.includes("messages")) {
+        notice("Отправка сообщений заблокирована администратором.", true);
         return;
       }
 
@@ -724,17 +727,14 @@
       } finally {
         busy = false;
 
-        if (!accessBlocked) {
-          sendBtn.disabled = false;
-        }
-
+        setComposerEnabled(!accessBlocked);
         inputEl.focus();
       }
     }
 
     async function sendImage(file) {
-      if (accessBlocked || ownBanned || targetBanned) {
-        notice("Отправка фотографий недоступна: аккаунт заблокирован.", true);
+      if (accessBlocked || ownBanned || targetBanned || ownBlockedFeatures.includes("media")) {
+        notice("Отправка фотографий заблокирована администратором.", true);
         return;
       }
 
@@ -814,9 +814,7 @@
       } finally {
         busy = false;
 
-        galleryBtn.disabled = accessBlocked;
-        cameraBtn.disabled = accessBlocked;
-        sendBtn.disabled = accessBlocked;
+        setComposerEnabled(!accessBlocked);
 
         galleryInput.value = "";
         cameraInput.value = "";
@@ -861,7 +859,7 @@
       muteCallBtn.hidden = mode !== "active";
       hangupCallBtn.hidden = mode === "hidden";
 
-      callButton.disabled = mode !== "hidden" || accessBlocked;
+      callButton.disabled = mode !== "hidden" || accessBlocked || ownBlockedFeatures.includes("calls");
     }
 
     function stopCallListeners() {
@@ -1287,6 +1285,10 @@
           )[0];
 
         if (!incoming) return;
+        if (ownBlockedFeatures.includes("calls")) {
+          updateDoc(doc(db,"calls",incoming.id),{status:"rejected"}).catch(explainError);
+          return;
+        }
 
         activeCallId = incoming.id;
         handlingIncoming = true;
