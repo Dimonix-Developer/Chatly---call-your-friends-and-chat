@@ -74,17 +74,7 @@
   </style>
 
 
-<style id="chatly-keep-update-choice-style">
-#chatlyKeepUpdatePrompt{position:relative;inset:auto;z-index:1;display:flex;align-items:center;justify-content:center;padding:0;margin:18px auto 22px;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
-#chatlyKeepUpdatePrompt .keep-update-card{width:min(650px,100%);padding:22px 22px 20px;border:1px solid rgba(255,255,255,.14);border-radius:24px;background:linear-gradient(145deg,#202127,#090a0d);color:#fff;text-align:left;box-shadow:0 12px 38px #0005}
-#chatlyKeepUpdatePrompt h2{margin:0 0 10px;font-size:clamp(21px,4.5vw,28px);line-height:1.2;color:#fff}
-#chatlyKeepUpdatePrompt p{margin:0 0 18px;color:#c6c7cc;font-size:14px;line-height:1.55}
-#chatlyKeepUpdatePrompt .keep-update-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#chatlyKeepUpdatePrompt button{width:100%!important;min-height:46px;margin:0!important;padding:12px 14px!important;border-radius:14px!important;font-size:15px!important;white-space:normal}
-#chatlyKeepUpdatePrompt #chatlyKeepUpdateYes{background:linear-gradient(135deg,#7588ff,#aebaff)!important;color:#fff!important}
-#chatlyKeepUpdatePrompt #chatlyKeepUpdateNo{background:#292b31!important;color:#fff!important;border:1px solid rgba(255,255,255,.18)!important}
-@media(max-width:520px){#chatlyKeepUpdatePrompt{padding:0;margin:14px auto 18px}#chatlyKeepUpdatePrompt .keep-update-card{padding:20px 17px 17px;border-radius:20px}#chatlyKeepUpdatePrompt .keep-update-actions{grid-template-columns:1fr}#chatlyKeepUpdatePrompt button{min-height:48px}}
-</style>
+
 <style id="chatly-keep-update-card-style">
 #chatlyKeepUpdateCard{width:min(650px,94%);margin:18px auto 22px;padding:22px;border:1px solid rgba(255,255,255,.15);border-radius:24px;background:linear-gradient(145deg,#202127,#090a0d);color:#fff;box-shadow:0 12px 38px #0005}
 #chatlyKeepUpdateCard h2{margin:0 0 10px;color:#fff;font-size:clamp(21px,4.5vw,28px)}
@@ -95,24 +85,7 @@
 </style>
 </head>
 <body>
-<script>
-(() => {
-  const key="chatly_keep_new_interface_v1";
-  const prompt=document.getElementById("chatlyKeepUpdatePrompt");
-  if(!prompt)return;
-  try{
-    if(localStorage.getItem(key)==="yes"){prompt.remove();return;}
-  }catch(e){}
-  document.getElementById("chatlyKeepUpdateYes").addEventListener("click",()=>{
-    try{localStorage.setItem(key,"yes");localStorage.setItem("chatly_new_interface_enabled_v2","true");}catch(e){}
-    prompt.remove();
-  });
-  document.getElementById("chatlyKeepUpdateNo").addEventListener("click",()=>{
-    try{localStorage.removeItem(key);}catch(e){}
-    location.replace("https://dimonix-developer.github.io/Chatly---call-your-friends-and-chat/");
-  });
-})();
-</script>
+
 <div id="chatlyLoader" class="chatly-loader">
   <div class="loader-logo">Chatly 💜</div>
   <div class="loader-spinner"></div>
@@ -139,8 +112,8 @@
   const card=document.getElementById("chatlyKeepUpdateCard");
   if(!card)return;
   try{
-    if(localStorage.getItem("chatly_keep_new_interface_v1")==="yes" ||
-       localStorage.getItem("chatly_keep_new_interface_v1")==="no"){card.remove();return;}
+    const choice=localStorage.getItem("chatly_keep_new_interface_v1");
+    if(choice==="yes"||choice==="no"){card.remove();return;}
   }catch(e){}
   document.getElementById("chatlyKeepUpdateYes").addEventListener("click",()=>{
     try{
@@ -148,24 +121,18 @@
       localStorage.setItem("chatly_new_interface_enabled_v2","true");
     }catch(e){}
     card.remove();
+    location.reload();
   });
   document.getElementById("chatlyKeepUpdateNo").addEventListener("click",()=>{
-    try{localStorage.setItem("chatly_keep_new_interface_v1","no");}catch(e){}
+    try{
+      localStorage.setItem("chatly_keep_new_interface_v1","no");
+      localStorage.setItem("chatly_new_interface_enabled_v2","false");
+    }catch(e){}
     card.remove();
+    location.reload();
   });
 })();
 </script>
-
-<div id="chatlyKeepUpdatePrompt" role="dialog" aria-modal="true" aria-labelledby="chatlyKeepUpdateTitle">
-  <section class="keep-update-card">
-    <h2 id="chatlyKeepUpdateTitle">Хотите оставить обновление?</h2>
-    <p>Если нажать «Да», новый интерфейс станет обычным Chatly на этом устройстве. В любой момент можно вернуться к классической версии.</p>
-    <div class="keep-update-actions">
-      <button type="button" id="chatlyKeepUpdateYes">Да, оставить</button>
-      <button type="button" id="chatlyKeepUpdateNo">Нет, пока старая версия</button>
-    </div>
-  </section>
-</div>
 
 
 <section id="authPanel" class="panel">
