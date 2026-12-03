@@ -306,6 +306,20 @@
       });
     }
 
+    function getMessageExpiryTime(value) {
+      if (!value) return null;
+      if (typeof value.toMillis === "function") return value.toMillis();
+      if (value instanceof Date) return value.getTime();
+      if (typeof value.seconds === "number") return value.seconds * 1000;
+      const parsed = Date.parse(value);
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+
+    function isMessageExpired(data) {
+      const expiresAt = getMessageExpiryTime(data?.expiresAt);
+      return expiresAt !== null && expiresAt <= Date.now();
+    }
+
     function getMessageOptions() {
       const seconds = Number(messageExpiryEl.value);
 
@@ -384,6 +398,13 @@
 
     function renderMessage(data) {
       const wrap = document.createElement("article");
+
+      const expiresAt = getMessageExpiryTime(data?.expiresAt);
+      if (expiresAt !== null) {
+        const remaining = expiresAt - Date.now();
+        if (remaining <= 0) return null;
+        setTimeout(() => wrap.remove(), remaining);
+      }
 
       const allowedEffects = ["hologram", "glow", "sparkle", "neon"];
       const effect = allowedEffects.includes(data.effect) ? data.effect : "none";
@@ -613,11 +634,13 @@
           }).catch(error => console.warn("Could not update read marker:", error));
         }
 
-        const orderedMessages = snapshot.docs.slice().sort((a, b) => {
-          const aTime = a.data().createdAt?.toMillis?.() || 0;
-          const bTime = b.data().createdAt?.toMillis?.() || 0;
-          return aTime - bTime;
-        });
+        const orderedMessages = snapshot.docs
+          .filter(messageDoc => !isMessageExpired(messageDoc.data()))
+          .sort((a, b) => {
+            const aTime = a.data().createdAt?.toMillis?.() || 0;
+            const bTime = b.data().createdAt?.toMillis?.() || 0;
+            return aTime - bTime;
+          });
 
         messagesEl.replaceChildren();
 
@@ -625,7 +648,8 @@
           showEmpty("Пока нет сообщений. Напишите первым!");
         } else {
           orderedMessages.forEach(messageDoc => {
-            messagesEl.appendChild(renderMessage(messageDoc.data()));
+            const messageElement = renderMessage(messageDoc.data());
+            if (messageElement) messagesEl.appendChild(messageElement);
           });
           messagesEl.scrollTop = messagesEl.scrollHeight;
         }
