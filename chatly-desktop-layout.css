@@ -276,3 +276,29 @@ body.chatly-logged-out #authPanel #authStatus{display:none!important}
     overflow-y: auto;
   }
 }
+
+/* Sidebar becomes the full-height left rail; move the 2027 mark into it. */
+@media (min-width: 900px) {
+  body > header .logo { display: none !important; }
+  #chatlyDesktopSidebar {
+    position: fixed !important;
+    left: 0;
+    top: 0 !important;
+    bottom: 0;
+    height: 100vh !important;
+    min-height: 100vh !important;
+    max-height: 100vh !important;
+    align-self: stretch;
+    overflow-y: auto;
+    padding-top: 26px;
+    z-index: 30;
+  }
+  .chatly-sidebar-brand {
+    color: #fff !important;
+    font-size: 30px !important;
+    font-weight: 900 !important;
+    letter-spacing: -.8px;
+    padding: 8px 12px 22px !important;
+    text-shadow: 0 2px 18px rgba(255,255,255,.12);
+  }
+}
