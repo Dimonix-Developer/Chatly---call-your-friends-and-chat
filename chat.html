@@ -42,7 +42,7 @@
     #muteCall{background:#414258}
     #callHint{font-size:12px;color:#c6c4dc;margin-top:9px}
   </style>
-  <link rel="stylesheet" href="./chat-style.css">
+  <link rel="stylesheet" href="./chat-style.css?v=2">
 <link rel="stylesheet" href="./chatly-vk-refresh.css?v=7">
 </head>
 <body>
@@ -621,11 +621,15 @@
 
         const imageUrl = await getDownloadURL(imageRef);
 
+        const imageOptions = getMessageOptions();
+
         await addDoc(collection(db, "chats", chatId, "messages"), {
           type: "image",
           imageUrl,
           imagePath,
           uid: currentUser.uid,
+          effect: imageOptions.effect,
+          expiresAt: imageOptions.expiresAt || null,
           createdAt: serverTimestamp()
         });
 
