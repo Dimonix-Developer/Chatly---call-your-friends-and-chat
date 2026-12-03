@@ -33,18 +33,14 @@
     #notice.blocked{color:#ff8a9a;font-weight:bold}
     .empty{margin:auto;text-align:center;color:#aaa9bd}
     input[type=file]{display:none}
-    #callPanel{display:none;margin:10px;padding:12px;background:#202133;border:1px solid #414258;border-radius:16px}
+    #callPanel{display:none;margin:10px 12px;padding:12px;background:#202133;border:1px solid #414258;border-radius:16px}
     #callPanel p{margin:0 0 10px;line-height:1.4}
     body.chatly-call-open #callPanel{
-      display:block;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));
-      z-index:20;margin:0;padding:16px;background:#202133;border:1px solid #7770b5;
-      border-radius:20px;box-shadow:0 12px 48px rgba(0,0,0,.55)
+      display:block;position:relative;left:auto;right:auto;bottom:auto;width:auto;
+      z-index:1;margin:10px 12px;padding:14px;background:#202133;border:1px solid #7770b5;
+      border-radius:16px;box-shadow:0 6px 22px rgba(0,0,0,.28)
     }
     body.chatly-call-open #callPanel p:first-child{font-size:18px;font-weight:700}
-    body.chatly-call-open #messages{padding-bottom:190px}
-    @media(min-width:700px){
-      body.chatly-call-open #callPanel{left:auto;right:20px;bottom:20px;width:min(390px,calc(100vw - 40px))}
-    }
     #callButtons{display:flex;gap:8px;flex-wrap:wrap}
     #callButtons button{flex:1;min-width:95px}
     #acceptCall{background:#21865b}
@@ -354,14 +350,24 @@
           ? "📷 Отправил(а) фотографию"
           : String(data.text || "Новое сообщение").slice(0, 180);
 
-        await registration.showNotification("@" + senderName + " · Chatly", {
+        const notificationOptions = {
           body,
           tag: "chatly-message-" + chatId,
           renotify: true,
+          actions: [{ action: "reply", title: "Ответить" }],
           data: {
-            url: "./chat.html?uid=" + encodeURIComponent(data.uid)
+            url: "./chat.html?uid=" + encodeURIComponent(data.uid),
+            messageId: data.id || null,
+            chatId
           }
-        });
+        };
+        try {
+          await registration.showNotification("@" + senderName + " · Chatly", notificationOptions);
+        } catch (notificationError) {
+          console.warn("Chatly reply action unavailable; showing a basic notification:", notificationError);
+          delete notificationOptions.actions;
+          await registration.showNotification("@" + senderName + " · Chatly", notificationOptions);
+        }
       } catch (error) {
         console.warn("Chatly notification could not be shown:", error);
       }
