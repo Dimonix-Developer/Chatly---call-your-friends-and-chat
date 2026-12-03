@@ -21,7 +21,7 @@
   }
   function syncSettingControl(){
     const toggle=document.getElementById("chatlyNewInterfaceToggle");
-    if(toggle){toggle.checked=enabled();toggle.onchange=()=>{localStorage.setItem(settingKey,toggle.checked?"true":"false");if(!toggle.checked&&localStorage.getItem("chatly_keep_new_interface_v1")==="yes"){localStorage.removeItem("chatly_keep_new_interface_v1");location.replace("../");return;}render();};}
+    if(toggle){toggle.checked=enabled();toggle.onchange=()=>{localStorage.setItem(settingKey,toggle.checked?"true":"false");if(!toggle.checked){localStorage.setItem("chatly_keep_new_interface_v1","no");location.replace("https://dimonix-developer.github.io/Chatly---call-your-friends-and-chat/");return;}render();};}
   }
   function render(){
     document.getElementById(desktopId)?.remove();document.getElementById(mobileId)?.remove();
