@@ -10,8 +10,9 @@ self.addEventListener("notificationclick", event => {
   event.notification.close();
 
   const data = event.notification.data || {};
-  const target = new URL(data.url || "./", self.location.href);
+  const target = new URL(data.url || "./", self.registration.scope);
 
+  // Кнопки звонка передают действие в страницу чата.
   if (data.callId && (event.action === "accept" || event.action === "reject")) {
     target.searchParams.set("incomingCall", data.callId);
     target.searchParams.set("callAction", event.action);
@@ -25,10 +26,32 @@ self.addEventListener("notificationclick", event => {
       includeUncontrolled: true
     });
 
-    for (const client of windows) {
-      if (new URL(client.url).origin === self.location.origin) {
-        if ("navigate" in client) await client.navigate(targetUrl);
-        return client.focus();
+    // Сначала используем уже открытое окно Chatly, чтобы не создавать
+    // лишнюю вкладку браузера при нажатии на уведомление.
+    const appWindows = windows.filter(client => {
+      try {
+        return new URL(client.url).origin === self.location.origin;
+      } catch {
+        return false;
+      }
+    });
+
+    const client = appWindows.find(item => {
+      try {
+        return new URL(item.url).pathname === target.pathname;
+      } catch {
+        return false;
+      }
+    }) || appWindows[0];
+
+    if (client) {
+      try {
+        if (client.url !== targetUrl && "navigate" in client) {
+          await client.navigate(targetUrl);
+        }
+        return await client.focus();
+      } catch (error) {
+        // Если существующее окно нельзя переиспользовать, открываем Chatly.
       }
     }
 
