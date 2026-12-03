@@ -190,13 +190,12 @@
     <div id="searchResult"></div>
   </section>
   <section class="panel profile-required">
-    <h2>💬 Чаты</h2>
-    <p>Здесь появляются собеседники и последние полученные сообщения.</p>
-    <div id="recentUsersList" aria-live="polite"></div>
-    <p id="recentUsersStatus" class="status">Загружаем чаты…</p>
-  </section>
-</div>
-</main>
+    <h2>🕘 Недавно введённые ники</h2>
+    <p>Здесь только пользователи, которых ты искал.</p>
+    <div id="recentUsersList"></div>
+    <p id="recentUsersStatus" class="status">Пока никого нет.</p>
+    <button id="clearRecentBtn" class="secondary">Очистить историю</button>
+
 
 <div id="accountErrorModal" class="modalOverlay hidden" role="dialog" aria-modal="true" aria-labelledby="accountErrorTitle" aria-describedby="accountErrorMessage">
   <section class="errorModal">
@@ -376,52 +375,21 @@ function saveRecent(username,uid){
   localStorage.setItem(key,JSON.stringify(list.slice(0,20)));renderRecent();
 }
 async function renderRecent(){
-  const version=++recentVersion;
-  const list=$("recentUsersList");
-  const user=auth.currentUser;
-  if(stopChatsListener){stopChatsListener();stopChatsListener=null;}
-  list.replaceChildren();
-  if(!user){$("recentUsersStatus").textContent="Войди, чтобы увидеть свои чаты.";return;}
-  $("recentUsersStatus").textContent="Загружаем чаты…";
-  const chatsQuery=query(collection(db,"chats"),where("members","array-contains",user.uid));
-  stopChatsListener=onSnapshot(chatsQuery,async snapshot=>{
-    if(version!==recentVersion||auth.currentUser?.uid!==user.uid)return;
-    list.replaceChildren();
-    const chats=snapshot.docs.map(item=>({id:item.id,...item.data()}))
-      .filter(c=>Array.isArray(c.members)&&c.members.includes(user.uid))
-      .sort((a,b)=>(b.lastMessageAt?.toMillis?.()||0)-(a.lastMessageAt?.toMillis?.()||0));
-    if(!chats.length){$("recentUsersStatus").textContent="Пока нет переписок. Найди пользователя и нажми «Написать».";return;}
-    $("recentUsersStatus").textContent="Обновляем чаты…";
-    for(const chat of chats){
-      if(version!==recentVersion||auth.currentUser?.uid!==user.uid)return;
-      const otherUid=chat.members.find(id=>id!==user.uid);
-      if(!otherUid)continue;
-      try{
-        const profileSnap=await getDoc(doc(db,"users",otherUid));
-        if(version!==recentVersion||auth.currentUser?.uid!==user.uid)return;
-        const profile=profileSnap.exists()?profileSnap.data():{};
-        const row=document.createElement("div");row.className="entry chat-entry";
-        const info=document.createElement("div");info.className="entryInfo chat-entry-info";
-        const name=document.createElement("strong");name.textContent="@"+(profile.username||"Пользователь");
-        const preview=document.createElement("div");preview.className="muted chat-preview";
-        preview.textContent=chat.lastMessage||"Нажми «Написать», чтобы начать общение";
-        info.append(name,preview);
-        const readAt=chat.lastReadBy?.[user.uid]?.toMillis?.()||0;
-        const messageAt=chat.lastMessageAt?.toMillis?.()||0;
-        const unread=!!chat.lastMessage&&chat.lastSenderUid!==user.uid&&messageAt>readAt;
-        const action=document.createElement("div");action.className="chat-entry-action";
-        if(unread){const dot=document.createElement("span");dot.className="chat-unread-dot";dot.title="Новое сообщение";dot.setAttribute("aria-label","Новое сообщение");action.append(dot);}
-        const button=document.createElement("button");button.textContent="Написать";
-        button.addEventListener("click",()=>location.href="chat.html?uid="+encodeURIComponent(otherUid));
-        action.append(button);row.append(info,action);list.append(row);
-      }catch(error){console.warn("Не удалось загрузить участника чата",error);}
-    }
-    if(version===recentVersion)$("recentUsersStatus").textContent=chats.length+" переписок · обновляется автоматически";
-  },error=>{
-    console.error("Chatly chats listener failed:",error);
-    if(version===recentVersion)$("recentUsersStatus").textContent="Не удалось загрузить чаты: "+errorText(error);
-  });
+  const version=++recentVersion;const list=$("recentUsersList");list.replaceChildren();
+  const recent=getRecent();
+  if(!recent.length){$("recentUsersStatus").textContent="Пока никого нет. Найди пользователя выше.";return;}
+  $("recentUsersStatus").textContent="Загружаем историю…";
+  for(const item of recent){
+    if(version!==recentVersion)return;
+    try{
+      const snap=await getDoc(doc(db,"users",item.uid));if(version!==recentVersion)return;
+      addUserRow(list,snap.exists()?(snap.data().username||item.username):item.username,item.uid,"Недавно искал",snap.exists()?snap.data():{});
+    }catch{if(version!==recentVersion)return;addUserRow(list,item.username,item.uid,"Недавно искал",{});}
+  }
+  if(version===recentVersion)$("recentUsersStatus").textContent="Последние найденные пользователи";
 }
+$("clearRecentBtn").addEventListener("click",()=>{const key=storageKey();if(key)localStorage.removeItem(key);renderRecent();});
+
 /* СОЗДАНИЕ ПРОФИЛЯ ДЛЯ НОВЫХ GOOGLE/PHONE АККАУНТОВ */
 async function ensureProfileOrAskUsername(user){
   const snap=await getDoc(doc(db,"users",user.uid));
