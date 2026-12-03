@@ -1256,11 +1256,19 @@
           callParams.delete("incomingCall");
           callParams.delete("callAction");
           history.replaceState({}, "", location.pathname + (callParams.toString() ? "?" + callParams.toString() : ""));
-          setTimeout(() => {
-            if (activeCallId !== incoming.id || !handlingIncoming) return;
-            if (requestedAction === "accept") acceptCall();
-            else rejectCall();
-          }, 250);
+
+          if (requestedAction === "reject") {
+            // Отклонение можно выполнить сразу после авторизации и загрузки звонка.
+            setTimeout(() => {
+              if (activeCallId === incoming.id && handlingIncoming) rejectCall();
+            }, 300);
+          } else {
+            // Включение микрофона требует явного действия на странице.
+            callHint.textContent = "Звонок открыт. Нажмите «Ответить» ниже, чтобы разрешить микрофон и начать разговор.";
+            setTimeout(() => {
+              if (activeCallId === incoming.id && handlingIncoming) acceptCallBtn.focus();
+            }, 300);
+          }
         }
 
         getDoc(doc(db, "users", incoming.callerUid))
