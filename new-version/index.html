@@ -348,7 +348,7 @@ function startIncomingCallNotifications(user){
           requireInteraction:true,
           actions:[{action:"accept",title:"Принять"},{action:"reject",title:"Отклонить"}],
           data:{
-            url:"./chat.html?uid="+encodeURIComponent(call.callerUid),
+            url:"./new-version/chat.html?uid="+encodeURIComponent(call.callerUid),
             callId:call.id,
             callerUid:call.callerUid
           }
@@ -401,7 +401,7 @@ function startIncomingMessageNotifications(user){
               renotify:true,
               requireInteraction:true,
               actions:[{action:"reply",title:"Ответить"}],
-              data:{url:"./chat.html?uid="+encodeURIComponent(message.uid),messageId:message.id,chatId}
+              data:{url:"./new-version/chat.html?uid="+encodeURIComponent(message.uid),messageId:message.id,chatId}
             };
             try{
               await registration.showNotification("@"+senderName+" · Chatly",notificationOptions);
