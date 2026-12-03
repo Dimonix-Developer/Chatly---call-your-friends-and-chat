@@ -32,6 +32,8 @@
     #send{min-width:76px}
     #notice{padding:8px 12px;color:#ffcc8a;font-size:13px;overflow-wrap:anywhere}
     #notice.blocked{color:#ff8a9a;font-weight:bold}
+    #featureRestrictionBanner{display:none;margin:10px 12px;padding:12px 14px;border:1px solid #735b9a;border-radius:14px;background:#28213a;color:#e6d9ff;font-size:13px;line-height:1.5}
+    #featureRestrictionBanner.visible{display:block}
     .empty{margin:auto;text-align:center;color:#aaa9bd}
     input[type=file]{display:none}
     #callPanel{display:none;margin:10px 12px;padding:12px;background:#202133;border:1px solid #414258;border-radius:16px}
@@ -62,6 +64,7 @@
     </div>
     <button id="callButton" type="button">📞 Позвонить</button>
   </header>
+  <div id="featureRestrictionBanner" role="status" aria-live="polite"></div>
 
   <section id="callPanel" aria-live="polite">
     <p id="callTitle">Голосовой звонок</p>
@@ -188,6 +191,7 @@
     const statusEl = $("status");
     const messagesEl = $("messages");
     const noticeEl = $("notice");
+    const featureRestrictionBanner = $("featureRestrictionBanner");
     const inputEl = $("messageInput");
     const sendBtn = $("send");
 
@@ -244,6 +248,7 @@
     // Состояние блокировки
     let ownBanned = false;
     let targetBanned = false;
+    let ownBlockedFeatures = [];
     let accessBlocked = false;
     let chatStarted = false;
 
@@ -463,24 +468,31 @@
 
     // Управление доступом к функциям чата
     function setComposerEnabled(enabled) {
-      inputEl.disabled = !enabled;
-      sendBtn.disabled = !enabled;
+      const messagesBlocked = ownBlockedFeatures.includes("messages");
+      const callsBlocked = ownBlockedFeatures.includes("calls");
+      const mediaBlocked = ownBlockedFeatures.includes("media");
+      inputEl.disabled = !enabled || messagesBlocked;
+      sendBtn.disabled = !enabled || messagesBlocked;
 
-      galleryBtn.disabled = !enabled;
-      cameraBtn.disabled = !enabled;
+      galleryBtn.disabled = !enabled || mediaBlocked;
+      cameraBtn.disabled = !enabled || mediaBlocked;
 
-      messageEffectEl.disabled = !enabled;
-      messageExpiryEl.disabled = !enabled;
-      chatThemeEl.disabled = !enabled;
+      messageEffectEl.disabled = !enabled || messagesBlocked;
+      messageExpiryEl.disabled = !enabled || messagesBlocked;
+      chatThemeEl.disabled = !enabled || messagesBlocked;
 
-      galleryInput.disabled = !enabled;
-      cameraInput.disabled = !enabled;
+      galleryInput.disabled = !enabled || mediaBlocked;
+      cameraInput.disabled = !enabled || mediaBlocked;
+      callButton.disabled = !enabled || callsBlocked || !!activeCallId;
 
-      if (!enabled) {
-        callButton.disabled = true;
-      } else if (!activeCallId) {
-        callButton.disabled = false;
-      }
+      const labels=[];
+      if(messagesBlocked)labels.push("отправка сообщений");
+      if(callsBlocked)labels.push("звонки");
+      if(mediaBlocked)labels.push("отправка фото");
+      featureRestrictionBanner.textContent=labels.length
+        ? "Функции аккаунта ограничены администратором: "+labels.join(", ")+"."
+        : "";
+      featureRestrictionBanner.classList.toggle("visible",enabled&&labels.length>0);
     }
 
     function stopChatListeners() {
@@ -1041,6 +1053,7 @@
         accessBlocked ||
         ownBanned ||
         targetBanned ||
+        ownBlockedFeatures.includes("calls") ||
         !currentUser ||
         !chatId ||
         activeCallId ||
@@ -1367,6 +1380,7 @@
 
       ownBanned = false;
       targetBanned = false;
+      ownBlockedFeatures = [];
       accessBlocked = false;
 
       if (!user) {
@@ -1414,6 +1428,7 @@
 
         ownBanned = ownSnapshot.data().banned === true;
         targetBanned = targetSnapshot.data().banned === true;
+        ownBlockedFeatures = Array.isArray(ownSnapshot.data().blockedFeatures) ? ownSnapshot.data().blockedFeatures : [];
 
         // Следим за изменением блокировки собственного аккаунта
         stopOwnProfile = onSnapshot(
@@ -1422,6 +1437,7 @@
             if (!snapshot.exists()) return;
 
             ownBanned = snapshot.data().banned === true;
+            ownBlockedFeatures = Array.isArray(snapshot.data().blockedFeatures) ? snapshot.data().blockedFeatures : [];
 
             updateAccessState();
           },
