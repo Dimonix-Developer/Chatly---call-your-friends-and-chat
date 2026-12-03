@@ -229,3 +229,24 @@
  body:not(.chatly-authenticated){padding-bottom:0!important}
  body:not(.chatly-authenticated)>main{padding-bottom:0!important}
 }
+
+
+/* Logged-out screen: no TikTok navigation or authenticated app shell. */
+body.chatly-logged-out #chatlyDesktopSidebar,
+body.chatly-logged-out #chatly-mobile-nav{display:none!important}
+@media(min-width:900px){
+ body.chatly-logged-out{display:block!important;grid-template-columns:none!important;grid-template-rows:none!important;min-height:100vh}
+ body.chatly-logged-out>header{position:relative!important;display:flex!important;justify-content:center!important;grid-column:auto!important;grid-row:auto!important}
+ body.chatly-logged-out>header .logo{margin:auto}
+ body.chatly-logged-out>header #logoutBtn{display:none!important}
+ body.chatly-logged-out>main{display:block!important;width:min(560px,calc(100% - 32px))!important;margin:clamp(45px,12vh,130px) auto!important}
+ body.chatly-logged-out>#appPanel{display:none!important}
+}
+@media(max-width:899px){
+ body.chatly-logged-out{padding-bottom:0!important}
+ body.chatly-logged-out #chatly-mobile-nav{display:none!important}
+ body.chatly-logged-out>main{width:min(560px,calc(100% - 28px))!important;margin:38px auto!important;padding-bottom:0!important}
+ body.chatly-logged-out>header #logoutBtn{display:none!important}
+}
+body.chatly-logged-out #authPanel button.secondary,
+body.chatly-logged-out #authPanel #authStatus{display:none!important}
