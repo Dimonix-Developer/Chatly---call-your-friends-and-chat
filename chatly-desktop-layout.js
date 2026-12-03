@@ -31,7 +31,7 @@
     if(active){
       if(desktop.matches){
         const nav=document.createElement("nav");nav.id=desktopId;nav.setAttribute("aria-label","Основная навигация");
-        const brand=document.createElement("div");brand.className="chatly-sidebar-brand";brand.textContent="Chatly";nav.appendChild(brand);
+        const brand=document.createElement("div");brand.className="chatly-sidebar-brand";brand.textContent="2027";nav.appendChild(brand);
         const caption=document.createElement("div");caption.className="chatly-sidebar-caption";caption.textContent="Меню";nav.appendChild(caption);
         destinations.forEach((item,i)=>{addButton(nav,item,false);if(i===0)nav.lastElementChild.classList.add("is-active");});
         document.body.insertBefore(nav,document.querySelector("main"));
