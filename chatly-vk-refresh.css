@@ -291,3 +291,51 @@ body:has(#messages) .message.mine{
   background:linear-gradient(135deg,rgba(88,111,232,.48),rgba(117,136,255,.32))!important;
 }
 body button:focus-visible{outline-color:var(--chatly-brand-light)!important}
+
+
+/* Global brand pass: every action button, including header and admin controls. */
+:root{
+  --chatly-icon-blue:#7588ff;
+  --chatly-icon-lilac:#aebaff;
+  --chatly-icon-deep:#586fe8;
+}
+body button,
+body.winter-theme button,
+body:has(#messages) button,
+body .modalButton{
+  background:linear-gradient(135deg,var(--chatly-icon-blue),var(--chatly-icon-lilac))!important;
+  color:#fff!important;
+  border:1px solid rgba(205,214,255,.24)!important;
+  box-shadow:0 3px 12px rgba(117,136,255,.20)!important;
+}
+body button.secondary,
+body.winter-theme button.secondary,
+body:has(#messages) button.secondary,
+body:has(#messages) #back,
+body:has(#messages) .tools button,
+body .secondary{
+  background:rgba(117,136,255,.15)!important;
+  color:#d5dcff!important;
+  border:1px solid rgba(154,169,255,.30)!important;
+  box-shadow:none!important;
+}
+body button.danger,
+body.winter-theme button.danger,
+body:has(#messages) button.danger{
+  background:linear-gradient(135deg,#d95b72,#b83e5a)!important;
+  color:#fff!important;
+  border-color:rgba(255,180,190,.25)!important;
+  box-shadow:none!important;
+}
+body button.success,
+body.winter-theme button.success,
+body:has(#messages) button.success{
+  background:linear-gradient(135deg,#278d73,#36aa8b)!important;
+  color:#fff!important;
+  border-color:rgba(130,235,200,.22)!important;
+  box-shadow:none!important;
+}
+body button:disabled{opacity:.48!important;filter:saturate(.65)}
+body button:not(:disabled):hover{filter:brightness(1.08)}
+body button:not(:disabled):active{transform:scale(.975)}
+body button:focus-visible{outline:2px solid var(--chatly-icon-lilac)!important;outline-offset:2px}
