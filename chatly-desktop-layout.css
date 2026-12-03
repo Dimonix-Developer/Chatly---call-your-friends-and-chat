@@ -264,3 +264,15 @@ body.chatly-logged-out #authPanel #authStatus{display:none!important}
  body:not(.chatly-new-interface){padding-bottom:0!important}
  body:not(.chatly-new-interface)>main{padding-bottom:0!important}
 }
+
+/* Desktop sidebar background fills the full viewport below the header. */
+@media (min-width: 900px) {
+  #chatlyDesktopSidebar {
+    height: calc(100vh - 78px);
+    min-height: calc(100vh - 78px);
+    max-height: none;
+    align-self: stretch;
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+}
