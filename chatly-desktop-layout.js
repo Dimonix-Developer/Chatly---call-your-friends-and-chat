@@ -2,7 +2,7 @@
 (() => {
   const desktop=window.matchMedia("(min-width: 900px)");
   const desktopId="chatlyDesktopSidebar",mobileId="chatly-mobile-nav";
-  const settingKey="chatly_new_interface_enabled";
+  const settingKey="chatly_new_interface_enabled_v2";
   const destinations=[
     {label:"Главная",icon:"⌂",target:"appPanel",action:()=>window.scrollTo({top:0,behavior:"smooth"})},
     {label:"Поиск",icon:"⌕",target:"searchUsername",action:()=>scrollTarget("searchUsername",true)},
@@ -21,7 +21,7 @@
   }
   function syncSettingControl(){
     const toggle=document.getElementById("chatlyNewInterfaceToggle");
-    if(toggle){toggle.checked=enabled();toggle.onchange=()=>{localStorage.setItem(settingKey,toggle.checked?"true":"false");render();};}
+    if(toggle){toggle.checked=enabled();toggle.onchange=()=>{localStorage.setItem(settingKey,toggle.checked?"true":"false");if(!toggle.checked&&localStorage.getItem("chatly_keep_new_interface_v1")==="yes"){localStorage.removeItem("chatly_keep_new_interface_v1");location.replace("../");return;}render();};}
   }
   function render(){
     document.getElementById(desktopId)?.remove();document.getElementById(mobileId)?.remove();
