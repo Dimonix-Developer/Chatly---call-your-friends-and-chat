@@ -1050,7 +1050,6 @@ async function loadAppeals(){
   }catch(error){status.textContent="Не удалось загрузить апелляции: "+errorText(error);}
 }
 $("refreshAppealsBtn").addEventListener("click",loadAppeals);
-$("sendAppealBtn").addEventListener("click",()=>{});
 /* ПОИСК */
 async function searchUser(){
   const version=++searchVersion,username=normalizeUsername($("searchUsername").value);
@@ -1162,7 +1161,7 @@ onAuthStateChanged(auth,async user=>{
       return;
     }
     $("accountRestrictionPanel").classList.add("hidden");
-    const blockedFeatures=Array.isArray(profileSnap.data().blockedFeatures)?profileSnap.data().blockedFeatures:[];
+    const blockedFeatures=profileSnap.exists()&&Array.isArray(profileSnap.data().blockedFeatures)?profileSnap.data().blockedFeatures:[];
     const blockedLabels={messages:"отправка сообщений",calls:"звонки",media:"отправка фотографий"};
     const blockedText=blockedFeatures.filter(x=>blockedLabels[x]).map(x=>blockedLabels[x]);
     const featureBanner=$("featureRestrictionHomeBanner");
