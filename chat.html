@@ -205,7 +205,13 @@
     const messageExpiryEl = $("messageExpiry");
     const chatThemeEl = $("chatTheme");
 
-    const targetUid = new URLSearchParams(location.search).get("uid");
+    const initialUrlParams = new URLSearchParams(location.search);
+    const targetUid = initialUrlParams.get("uid");
+    const focusReplyComposer = initialUrlParams.get("reply") === "1";
+    if (focusReplyComposer) {
+      initialUrlParams.delete("reply");
+      history.replaceState({}, "", location.pathname + (initialUrlParams.toString() ? "?" + initialUrlParams.toString() : ""));
+    }
 
     let currentUser = null;
     let targetUser = null;
@@ -1392,6 +1398,14 @@
         );
 
         await updateAccessState();
+        if (focusReplyComposer) {
+          setTimeout(() => {
+            if (!inputEl.disabled) {
+              inputEl.focus();
+              inputEl.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+          }, 500);
+        }
 
       } catch (error) {
         explainError(error);
