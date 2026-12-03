@@ -12,10 +12,13 @@ self.addEventListener("notificationclick", event => {
   const data = event.notification.data || {};
   const target = new URL(data.url || "./", self.registration.scope);
 
-  // Кнопки звонка передают действие в страницу чата.
+  // Кнопки звонка и ответа передают действие в страницу чата.
   if (data.callId && (event.action === "accept" || event.action === "reject")) {
     target.searchParams.set("incomingCall", data.callId);
     target.searchParams.set("callAction", event.action);
+  }
+  if (data.messageId && event.action === "reply") {
+    target.searchParams.set("reply", "1");
   }
 
   const targetUrl = target.href;
