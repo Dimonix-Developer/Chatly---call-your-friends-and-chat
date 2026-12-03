@@ -339,3 +339,58 @@ body button:disabled{opacity:.48!important;filter:saturate(.65)}
 body button:not(:disabled):hover{filter:brightness(1.08)}
 body button:not(:disabled):active{transform:scale(.975)}
 body button:focus-visible{outline:2px solid var(--chatly-icon-lilac)!important;outline-offset:2px}
+
+
+/* Chatly monochrome icon palette — black and white buttons everywhere. */
+:root{
+  --chatly-button-black:#08090d;
+  --chatly-button-black-soft:#17191f;
+  --chatly-button-white:#ffffff;
+  --chatly-button-line:rgba(255,255,255,.16);
+}
+body button,
+body.winter-theme button,
+body:has(#messages) button,
+body .modalButton{
+  background:linear-gradient(180deg,#202127 0%,#08090d 100%)!important;
+  color:#fff!important;
+  border:1px solid var(--chatly-button-line)!important;
+  box-shadow:0 3px 12px rgba(0,0,0,.28)!important;
+}
+body button.secondary,
+body.winter-theme button.secondary,
+body:has(#messages) button.secondary,
+body:has(#messages) #back,
+body:has(#messages) .tools button,
+body .secondary{
+  background:#292b32!important;
+  color:#fff!important;
+  border:1px solid rgba(255,255,255,.14)!important;
+  box-shadow:none!important;
+}
+body button.danger,
+body.winter-theme button.danger,
+body:has(#messages) button.danger{
+  background:#292b32!important;
+  color:#fff!important;
+  border:1px solid rgba(255,255,255,.18)!important;
+  box-shadow:none!important;
+}
+body button.success,
+body.winter-theme button.success,
+body:has(#messages) button.success{
+  background:#292b32!important;
+  color:#fff!important;
+  border:1px solid rgba(255,255,255,.18)!important;
+  box-shadow:none!important;
+}
+body button:not(:disabled):hover{
+  background:linear-gradient(180deg,#34363e 0%,#17191f 100%)!important;
+  filter:none!important;
+}
+body button:not(:disabled):active{transform:scale(.975)}
+body button:focus-visible{
+  outline:2px solid #fff!important;
+  outline-offset:2px;
+}
+body button:disabled{opacity:.48!important}
