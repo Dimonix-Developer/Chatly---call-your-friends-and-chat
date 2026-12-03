@@ -127,6 +127,15 @@
   </section>
 
   <script type="module">
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", event => {
+        const payload = event.data;
+        if (payload?.type === "CHATLY_NOTIFICATION_CLICK" && typeof payload.url === "string") {
+          location.assign(payload.url);
+        }
+      });
+    }
+
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 
     import {
