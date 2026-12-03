@@ -35,6 +35,12 @@
     .status{overflow-wrap:anywhere}.badgeControls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .badgeControls button{font-size:14px}hr{border-color:#303b55;margin:22px 0}
     .banInfo{padding:12px;margin-top:12px;border-radius:12px;background:#30202a;border:1px solid #704052;color:#ffc8d2;font-size:13px;line-height:1.5}
+    #accountRestrictionPanel{width:min(650px,94%);margin:24px auto;padding:22px;border:1px solid #704052;border-radius:22px;background:#241a25}
+    #accountRestrictionPanel h2{color:#ffd4dc}
+    #restrictionFeatureList{line-height:1.8;color:#f0dbe0}
+    #appealMessage{width:100%;min-height:100px;padding:12px;margin-top:12px;border:1px solid #704052;border-radius:12px;background:#15131a;color:#fff;font:inherit;resize:vertical}
+    .featureAdminRow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+    .featureAdminRow button{margin:0;font-size:14px}
     .modalOverlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,8,16,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
     .modalOverlay.hidden{display:none!important}
     .errorModal{width:min(420px,100%);padding:26px 22px 20px;border-radius:28px;background:#242633;border:1px solid #494b5b;box-shadow:0 24px 80px rgba(0,0,0,.48);animation:modalAppear .22s ease-out}
@@ -157,6 +163,16 @@
   </div>
 </section>
 
+<section id="accountRestrictionPanel" class="hidden" aria-live="polite">
+  <h2 id="restrictionTitle">⛔ Доступ к аккаунту ограничен</h2>
+  <p id="restrictionMessage">Функции аккаунта заблокированы администратором.</p>
+  <p id="restrictionFeatureList"></p>
+  <p>Если считаешь, что это ошибка, можешь отправить апелляцию администратору.</p>
+  <textarea id="appealMessage" maxlength="1000" placeholder="Напиши, почему нужно пересмотреть ограничение"></textarea>
+  <button id="sendAppealBtn" type="button">Подать апелляцию</button>
+  <p id="appealStatus" class="status" role="status"></p>
+</section>
+
 <div id="appPanel" class="hidden">
   <section class="panel profile-required">
     <h1>Привет, <span id="myUsername"></span>! 👋</h1>
@@ -222,8 +238,18 @@
       <button id="banUserBtn" class="danger">🚫 Заблокировать</button>
       <button id="unbanUserBtn" class="success">🔓 Разблокировать</button>
     </div>
-    <div class="banInfo">При блокировке пользователь не сможет пользоваться чатами и звонками. Разблокировка восстановит доступ.</div>
+    <div class="banInfo">При полной блокировке пользователь не сможет пользоваться Chatly. Для отдельных ограничений используй переключатели ниже.</div>
     <p id="banAdminStatus" class="status" role="status"></p>
+    <hr><h3>⚙️ Ограничение отдельных функций</h3>
+    <p>Выбери ник выше. Можно отключать функции независимо друг от друга.</p>
+    <div class="featureAdminRow"><button id="blockMessagesBtn" class="danger">🚫 Запретить сообщения</button><button id="allowMessagesBtn" class="success">Разрешить сообщения</button></div>
+    <div class="featureAdminRow"><button id="blockCallsBtn" class="danger">🚫 Запретить звонки</button><button id="allowCallsBtn" class="success">Разрешить звонки</button></div>
+    <div class="featureAdminRow"><button id="blockMediaBtn" class="danger">🚫 Запретить фото</button><button id="allowMediaBtn" class="success">Разрешить фото</button></div>
+    <p id="featureAdminStatus" class="status" role="status"></p>
+    <hr><h3>📨 Апелляции пользователей</h3>
+    <button id="refreshAppealsBtn" class="secondary">Обновить апелляции</button>
+    <div id="appealsList"></div>
+    <p id="appealsAdminStatus" class="status" role="status"></p>
     <hr><h3>📨 Заявки на синюю галочку</h3>
     <button id="refreshRequestsBtn" class="secondary">Обновить заявки</button>
     <div id="verificationRequests"></div>
@@ -947,6 +973,81 @@ async function setUserBan(enabled){
 $("banUserBtn").addEventListener("click",()=>setUserBan(true));
 $("unbanUserBtn").addEventListener("click",()=>setUserBan(false));
 
+async function setFeatureBlock(feature, enabled){
+  const status=$("featureAdminStatus");
+  if(auth.currentUser?.uid!==ADMIN_UID){status.textContent="⛔ Нет прав администратора.";return;}
+  const username=normalizeUsername($("adminUsernameInput").value);
+  if(!validUsername(username)){status.textContent="Сначала введи корректный ник.";return;}
+  status.textContent="Обновляем ограничения…";
+  try{
+    const nameSnap=await getDoc(doc(db,"usernames",username));
+    if(!nameSnap.exists())throw new Error("Пользователь не найден.");
+    const uid=nameSnap.data().uid;
+    if(!uid||uid===ADMIN_UID)throw new Error("Нельзя менять ограничения этого аккаунта.");
+    const profileRef=doc(db,"users",uid),profileSnap=await getDoc(profileRef);
+    if(!profileSnap.exists())throw new Error("Профиль не найден.");
+    const current=Array.isArray(profileSnap.data().blockedFeatures)?profileSnap.data().blockedFeatures:[];
+    const next=enabled?[...new Set([...current,feature])]:current.filter(x=>x!==feature);
+    await updateDoc(profileRef,{blockedFeatures:next,restrictionUpdatedAt:serverTimestamp(),restrictionUpdatedBy:ADMIN_UID});
+    const names={messages:"отправка сообщений",calls:"звонки",media:"отправка фото"};
+    status.textContent=(enabled?"🚫 Ограничена: ":"✅ Разрешена: ")+names[feature]+" для @"+(profileSnap.data().username||username)+".";
+  }catch(error){status.textContent="Не удалось изменить ограничение: "+errorText(error);}
+}
+for(const [id,feature,enabled] of [
+  ["blockMessagesBtn","messages",true],["allowMessagesBtn","messages",false],
+  ["blockCallsBtn","calls",true],["allowCallsBtn","calls",false],
+  ["blockMediaBtn","media",true],["allowMediaBtn","media",false]
+])$(id).addEventListener("click",()=>setFeatureBlock(feature,enabled));
+
+$("sendAppealBtn").addEventListener("click",async()=>{
+  const user=auth.currentUser,status=$("appealStatus"),button=$("sendAppealBtn");
+  if(!user){status.textContent="Сначала войди в аккаунт.";return;}
+  const message=$("appealMessage").value.trim();
+  if(message.length<10){status.textContent="Напиши обращение не короче 10 символов.";return;}
+  button.disabled=true;status.textContent="Отправляем апелляцию…";
+  try{
+    const ref=doc(db,"appeals",user.uid),existing=await getDoc(ref);
+    if(existing.exists()&&existing.data().status==="pending"){
+      status.textContent="Апелляция уже ожидает рассмотрения.";return;
+    }
+    const profile=await getDoc(doc(db,"users",user.uid));
+    await setDoc(ref,{uid:user.uid,username:profile.exists()?(profile.data().username||"пользователь"):"пользователь",message,status:"pending",createdAt:serverTimestamp(),source:"chatly-ban"},{merge:true});
+    status.textContent="Апелляция отправлена. Администратор рассмотрит её.";
+    $("appealMessage").value="";
+  }catch(error){status.textContent="Не удалось отправить апелляцию: "+errorText(error);button.disabled=false;}
+});
+
+async function loadAppeals(){
+  const status=$("appealsAdminStatus"),list=$("appealsList");
+  if(auth.currentUser?.uid!==ADMIN_UID){status.textContent="Нет прав администратора.";return;}
+  status.textContent="Загружаем обращения…";list.replaceChildren();
+  try{
+    const snap=await getDocs(collection(db,"appeals"));
+    if(snap.empty){status.textContent="Новых апелляций пока нет.";return;}
+    snap.docs.sort((a,b)=>(b.data().createdAt?.toMillis?.()||0)-(a.data().createdAt?.toMillis?.()||0)).forEach(item=>{
+      const data=item.data(),row=document.createElement("div");row.className="entry";
+      const info=document.createElement("div");info.className="entryInfo";
+      const title=document.createElement("strong");title.textContent="@"+(data.username||data.email||"неизвестный пользователь");
+      const body=document.createElement("p");body.textContent=data.message||"Без текста";body.style.margin="6px 0";
+      const state=document.createElement("div");state.className="muted";state.textContent="Статус: "+(data.status||"pending")+" · "+(data.source||"Chatly");
+      info.append(title,body,state);
+      const actions=document.createElement("div");actions.style.cssText="display:flex;flex-direction:column;gap:6px;min-width:105px";
+      for(const [label,value] of [["Одобрить","approved"],["Отклонить","rejected"]]){
+        const btn=document.createElement("button");btn.textContent=label;btn.className=value==="approved"?"success":"danger";btn.style.cssText="width:100%;margin:0;font-size:12px";
+        btn.addEventListener("click",async()=>{
+          btn.disabled=true;
+          try{await updateDoc(doc(db,"appeals",item.id),{status:value,reviewedAt:serverTimestamp(),reviewedBy:ADMIN_UID});await loadAppeals();}
+          catch(error){status.textContent="Не удалось обновить апелляцию: "+errorText(error);btn.disabled=false;}
+        });
+        actions.append(btn);
+      }
+      row.append(info,actions);list.append(row);
+    });
+    status.textContent="Заявок: "+snap.size;
+  }catch(error){status.textContent="Не удалось загрузить апелляции: "+errorText(error);}
+}
+$("refreshAppealsBtn").addEventListener("click",loadAppeals);
+$("sendAppealBtn").addEventListener("click",()=>{});
 /* ПОИСК */
 async function searchUser(){
   const version=++searchVersion,username=normalizeUsername($("searchUsername").value);
@@ -1014,6 +1115,7 @@ onAuthStateChanged(auth,async user=>{
     $("adminPanel").classList.toggle("hidden",!user||user.uid!==ADMIN_UID);
 
     if(!user){
+      $("accountRestrictionPanel").classList.add("hidden");
       startIncomingCallNotifications(null);
       startIncomingMessageNotifications(null);
       startRecentSync(null);
@@ -1038,6 +1140,24 @@ onAuthStateChanged(auth,async user=>{
     const profileSnap=await getDoc(doc(db,"users",user.uid));
     if(version!==authVersion)return;
 
+    if(profileSnap.exists() && profileSnap.data().banned === true){
+      $("appPanel").classList.add("hidden");
+      $("accountRestrictionPanel").classList.remove("hidden");
+      $("restrictionTitle").textContent="⛔ Аккаунт заблокирован";
+      $("restrictionMessage").textContent="Функции аккаунта заблокированы администратором.";
+      $("restrictionFeatureList").textContent="Доступ к Chatly ограничен полностью.";
+      const appealSnap=await getDoc(doc(db,"appeals",user.uid));
+      if(appealSnap.exists()){
+        const appeal=appealSnap.data();
+        $("appealStatus").textContent=appeal.status==="pending"?"Апелляция уже отправлена и ожидает рассмотрения.":appeal.status==="approved"?"Апелляция одобрена. Обнови страницу, чтобы проверить доступ.":"Предыдущая апелляция рассмотрена. Можно отправить новое обращение.";
+        $("sendAppealBtn").disabled=appeal.status==="pending";
+      }else{
+        $("appealStatus").textContent="";
+        $("sendAppealBtn").disabled=false;
+      }
+      return;
+    }
+    $("accountRestrictionPanel").classList.add("hidden");
     if(!profileSnap.exists()||!profileSnap.data().username){
       setProfileSectionsVisible(false);
       $("profileSetupPanel").classList.remove("hidden");
@@ -1076,7 +1196,7 @@ onAuthStateChanged(auth,async user=>{
 
     await renderRecent();
     if(version!==authVersion)return;
-    if(user.uid===ADMIN_UID)await loadRequests();
+    if(user.uid===ADMIN_UID){await loadRequests();await loadAppeals();}
 
   }catch(e){
     if(version!==authVersion)return;
