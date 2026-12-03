@@ -250,3 +250,17 @@ body.chatly-logged-out #chatly-mobile-nav{display:none!important}
 }
 body.chatly-logged-out #authPanel button.secondary,
 body.chatly-logged-out #authPanel #authStatus{display:none!important}
+
+
+/* Classic layout when the optional new interface is disabled. */
+@media(min-width:900px){
+ body:not(.chatly-new-interface){display:block!important;grid-template-columns:none!important;grid-template-rows:none!important;min-height:100vh}
+ body:not(.chatly-new-interface)>header{position:relative!important;grid-column:auto!important;grid-row:auto!important}
+ body:not(.chatly-new-interface)>main{grid-column:auto!important;grid-row:auto!important;width:min(650px,94%)!important;margin:25px auto!important}
+ body:not(.chatly-new-interface)>main>#appPanel{display:block!important}
+ body:not(.chatly-new-interface)>main>#appPanel>.panel{margin-bottom:18px}
+}
+@media(max-width:899px){
+ body:not(.chatly-new-interface){padding-bottom:0!important}
+ body:not(.chatly-new-interface)>main{padding-bottom:0!important}
+}
