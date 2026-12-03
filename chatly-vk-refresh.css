@@ -253,3 +253,41 @@ body:has(#messages) #callPanel{
 @media(prefers-reduced-motion:reduce){
   body button{transition:none!important}
 }
+
+
+/* Chatly brand buttons — match the blue-violet app icon */
+:root{
+  --chatly-brand:#7588ff;
+  --chatly-brand-light:#9aa9ff;
+  --chatly-brand-deep:#586fe8;
+}
+body button,
+body.winter-theme button,
+body:has(#messages) #send,
+body .modalButton{
+  background:linear-gradient(135deg,var(--chatly-brand),var(--chatly-brand-light))!important;
+  color:#fff!important;
+  border:1px solid rgba(255,255,255,.13)!important;
+  box-shadow:0 4px 14px rgba(117,136,255,.22)!important;
+}
+body button:not(.secondary):not(.danger):not(.success):not(:disabled):hover,
+body .modalButton:hover{
+  background:linear-gradient(135deg,var(--chatly-brand-deep),var(--chatly-brand))!important;
+  filter:none!important;
+}
+body button.secondary,
+body.winter-theme button.secondary,
+body:has(#messages) .tools button,
+body #back{
+  background:rgba(117,136,255,.13)!important;
+  color:#cbd3ff!important;
+  border:1px solid rgba(154,169,255,.28)!important;
+  box-shadow:none!important;
+}
+body button.danger{background:linear-gradient(135deg,#d95b72,#b83e5a)!important;color:#fff!important}
+body button.success{background:linear-gradient(135deg,#278d73,#36aa8b)!important;color:#fff!important}
+body:has(#messages) .message.mine{
+  border-color:rgba(154,169,255,.32)!important;
+  background:linear-gradient(135deg,rgba(88,111,232,.48),rgba(117,136,255,.32))!important;
+}
+body button:focus-visible{outline-color:var(--chatly-brand-light)!important}
