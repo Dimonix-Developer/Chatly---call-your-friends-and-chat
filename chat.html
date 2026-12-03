@@ -493,6 +493,13 @@
       });
 
       if (accessBlocked) return;
+      try {
+        await updateDoc(doc(db, "chats", chatId), {
+          [`lastReadBy.${currentUser.uid}`]: serverTimestamp()
+        });
+      } catch (error) {
+        console.warn("Could not update chat read marker:", error);
+      }
 
       // Подписываемся на всю коллекцию без orderBy:
       // так отображаются и старые сообщения, у которых может отсутствовать createdAt.
@@ -560,6 +567,15 @@
           expiresAt: options.expiresAt || null,
           createdAt: serverTimestamp()
         });
+        try {
+          await updateDoc(doc(db, "chats", chatId), {
+            lastMessage: text.slice(0, 140),
+            lastSenderUid: currentUser.uid,
+            lastMessageAt: serverTimestamp()
+          });
+        } catch (metadataError) {
+          console.warn("Message sent, but chat preview could not be updated:", metadataError);
+        }
 
         inputEl.value = "";
 
@@ -641,6 +657,15 @@
           expiresAt: imageOptions.expiresAt || null,
           createdAt: serverTimestamp()
         });
+        try {
+          await updateDoc(doc(db, "chats", chatId), {
+            lastMessage: "📷 Фото",
+            lastSenderUid: currentUser.uid,
+            lastMessageAt: serverTimestamp()
+          });
+        } catch (metadataError) {
+          console.warn("Photo sent, but chat preview could not be updated:", metadataError);
+        }
 
         notice("Фотография отправлена.");
 
