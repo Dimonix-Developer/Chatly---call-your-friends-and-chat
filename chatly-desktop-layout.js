@@ -28,13 +28,22 @@
     });
     parent.appendChild(b);
   }
+  function isLoggedIn(){
+    const app=document.getElementById("appPanel");
+    return !!app && !app.classList.contains("hidden");
+  }
   function sync(){
-    const app=document.getElementById("appPanel"),logged=app&&!app.classList.contains("hidden");
-    [desktopId,mobileId].forEach(id=>{const nav=document.getElementById(id);if(nav)nav.classList.toggle("chatly-nav-hidden",!logged);});
+    const logged=isLoggedIn();
+    document.body.classList.toggle("chatly-authenticated",logged);
+    if(!logged){
+      document.getElementById(desktopId)?.remove();
+      document.getElementById(mobileId)?.remove();
+    }
   }
   function render(){
     document.getElementById(desktopId)?.remove();
     document.getElementById(mobileId)?.remove();
+    if(!isLoggedIn()){sync();return;}
     if(desktop.matches){
       const nav=document.createElement("nav");nav.id=desktopId;nav.setAttribute("aria-label","Основная навигация");
       const brand=document.createElement("div");brand.className="chatly-sidebar-brand";brand.textContent="Chatly";nav.appendChild(brand);
