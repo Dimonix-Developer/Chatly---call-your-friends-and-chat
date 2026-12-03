@@ -69,6 +69,9 @@
     .chat-entry-action{display:flex;align-items:center;gap:9px;flex-shrink:0}
     .chat-entry-action button{width:auto;min-width:88px;margin:0}
     .chat-unread-dot{width:11px;height:11px;border-radius:50%;background:#7d91ff;box-shadow:0 0 0 4px rgba(125,145,255,.15);display:inline-block}
+    .presence-dot{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;white-space:nowrap}
+    .presence-dot.online{color:#55d99a}.presence-dot.offline{color:#9aa5ba}
+    #myPresenceStatus{margin-top:5px;font-size:13px;color:#55d99a}
   
 #globalMaintenanceScreen{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;padding:24px;background:#101522;color:#f5f7ff;text-align:center}#globalMaintenanceScreen.visible{display:flex}#globalMaintenanceScreen .maintenanceCard{width:min(520px,100%);padding:30px;border:1px solid #465477;border-radius:22px;background:#1a2233}#globalMaintenanceScreen h1{font-size:26px;margin:0 0 12px}#globalMaintenanceScreen p{color:#bdc8e0;line-height:1.6}
   </style>
@@ -184,6 +187,7 @@
   <section class="panel profile-required">
     <h1>Привет, <span id="myUsername"></span>! 👋</h1>
     <p>Ищи пользователей и начинай переписку без заявок в друзья.</p>
+    <p id="myPresenceStatus" role="status">● Проверяем статус сети…</p>
   </section>
   <section id="accountOptionsPanel" class="panel hidden">
     <h2>⚙️ Дополнительно</h2>
@@ -556,12 +560,47 @@ function addBadges(parent,profile={}){
 function renderMyName(username,profile={}){
   const target=$("myUsername");target.replaceChildren(document.createTextNode(username||"пользователь"));addBadges(target,profile);
 }
+function lastSeenMillis(value){
+  if(!value)return 0;
+  if(typeof value.toMillis==="function")return value.toMillis();
+  if(typeof value.seconds==="number")return value.seconds*1000;
+  return 0;
+}
+function profileIsOnline(profile={}){
+  const seen=lastSeenMillis(profile.lastSeen);
+  return seen>0 && Date.now()-seen<120000;
+}
+let presenceHeartbeat=null,presenceUid=null;
+function stopPresence(){
+  if(presenceHeartbeat){clearInterval(presenceHeartbeat);presenceHeartbeat=null;}
+  presenceUid=null;
+  const label=$("myPresenceStatus");
+  if(label){label.textContent="● Не в сети";label.style.color="#9aa5ba";}
+}
+function startPresence(user){
+  if(!user){stopPresence();return;}
+  if(presenceUid===user.uid&&presenceHeartbeat)return;
+  stopPresence();presenceUid=user.uid;
+  const touch=()=>{
+    if(auth.currentUser?.uid!==user.uid)return;
+    updateDoc(doc(db,"users",user.uid),{lastSeen:serverTimestamp()})
+      .then(()=>{const label=$("myPresenceStatus");if(label){label.textContent="● Ты в сети";label.style.color="#55d99a";}})
+      .catch(error=>console.warn("Presence update:",error));
+  };
+  touch();presenceHeartbeat=setInterval(touch,30000);
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&auth.currentUser)startPresence(auth.currentUser);});
 function addUserRow(container,username,uid,subtitle,profile={},unreadCount=0){
   const row=document.createElement("div");row.className="entry";
   const info=document.createElement("div");info.className="entryInfo";
   const title=document.createElement("div");title.style.display="flex";title.style.alignItems="center";title.style.gap="8px";title.style.flexWrap="wrap";
   const name=document.createElement("strong");name.append(document.createTextNode("@"+username));addBadges(name,profile);
   title.append(name);
+  const online=profileIsOnline(profile);
+  const presence=document.createElement("span");
+  presence.className="presence-dot "+(online?"online":"offline");
+  presence.textContent=online?"● В сети":"○ Не в сети";
+  title.append(presence);
   if(unreadCount>0){
     const count=document.createElement("span");count.className="chatlyUnreadCount";
     count.textContent=unreadCount>99?"99+":String(unreadCount);
@@ -693,6 +732,7 @@ async function renderRecent(){
   }
   if(version===recentVersion)$("recentUsersStatus").textContent="Список обновляется автоматически";
 }
+setInterval(()=>{if(auth.currentUser&&recentCloudLoaded)renderRecent();},45000);
 
 /* СОЗДАНИЕ ПРОФИЛЯ ДЛЯ НОВЫХ GOOGLE/PHONE АККАУНТОВ */
 async function ensureProfileOrAskUsername(user){
@@ -1191,6 +1231,7 @@ onAuthStateChanged(auth,async user=>{
     renderGlobalMaintenance();
 
     if(!user){
+      stopPresence();
       $("accountRestrictionPanel").classList.add("hidden");
       $("featureRestrictionHomeBanner").classList.remove("visible");
       startIncomingCallNotifications(null);
@@ -1207,6 +1248,7 @@ onAuthStateChanged(auth,async user=>{
     }
 
     updateNotificationStatus();
+    startPresence(user);
     startIncomingCallNotifications(user);
     startIncomingMessageNotifications(user);
     renderMyName(user.displayName||"пользователь",{});
