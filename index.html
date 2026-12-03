@@ -978,7 +978,7 @@ for(const [id,badge,enabled] of [
 async function runGlobalCommand(){
   const input=$("globalCommandInput"),status=$("globalCommandStatus"),button=$("runGlobalCommandBtn");
   if(auth.currentUser?.uid!==ADMIN_UID){status.textContent="⛔ Нет прав администратора.";return;}
-  const parts=input.value.trim().toLowerCase().split(/\\s+/);
+  const parts=input.value.trim().toLowerCase().split(/\s+/);
   if(parts[0]!=="all"){status.textContent="Команда должна начинаться с all.";return;}
   if(parts[1]==="maintenance"&&(parts[2]==="on"||parts[2]==="off")&&parts.length===3){
     button.disabled=true;status.textContent="Меняем режим обслуживания…";
