@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    /* If the user chose to keep the redesign, make it the default Chatly entry on this browser. */
+    try { if (localStorage.getItem("chatly_keep_new_interface_v1") === "yes" && !location.pathname.includes("/new-version/")) { location.replace("./new-version/" + location.search + location.hash); } } catch (e) {}
+  </script>
   <meta name="theme-color" content="#101522">
   <link rel="manifest" href="./manifest.webmanifest">
   <title>Chatly – чаты и сообщения</title>
