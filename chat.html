@@ -1450,5 +1450,26 @@
 })();
 </script>
 
+<style id="chatly-monochrome-buttons-final">
+/* Final monochrome override, after all page styles. */
+body button, body.winter-theme button, body:has(#messages) button,
+body .modalButton, body button#send, body button#chatlyIdBtn {
+ background:#08090d!important;
+ background-image:linear-gradient(180deg,#24262c 0%,#08090d 100%)!important;
+ color:#fff!important;border:1px solid rgba(255,255,255,.2)!important;
+ box-shadow:0 3px 12px rgba(0,0,0,.3)!important;
+}
+body button.secondary, body.winter-theme button.secondary,
+body:has(#messages) .tools button, body:has(#messages) button#back, body .secondary {
+ background:#292b31!important;background-image:none!important;color:#fff!important;
+ border:1px solid rgba(255,255,255,.18)!important;box-shadow:none!important;
+}
+body button.danger,body button.success,body.winter-theme button.danger,body.winter-theme button.success {
+ background:#292b31!important;background-image:none!important;color:#fff!important;
+ border:1px solid rgba(255,255,255,.18)!important;
+}
+body button:not(:disabled):hover {background:#3a3c43!important;background-image:none!important;color:#fff!important}
+body button:focus-visible {outline:2px solid #fff!important;outline-offset:2px!important}
+</style>
 </body>
 </html>
