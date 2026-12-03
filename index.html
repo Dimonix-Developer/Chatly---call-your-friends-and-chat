@@ -1030,17 +1030,23 @@ async function loadAppeals(){
     snap.docs.sort((a,b)=>(b.data().createdAt?.toMillis?.()||0)-(a.data().createdAt?.toMillis?.()||0)).forEach(item=>{
       const data=item.data(),row=document.createElement("div");row.className="entry";
       const info=document.createElement("div");info.className="entryInfo";
-      const title=document.createElement("strong");title.textContent="@"+(data.username||data.email||"неизвестный пользователь");
+      const title=document.createElement("strong");title.textContent="@"+(data.username||"неизвестный пользователь");
+      const email=document.createElement("div");email.className="muted";email.textContent=data.email?"Email: "+data.email:(data.uid?"UID: "+data.uid:"");
       const body=document.createElement("p");body.textContent=data.message||"Без текста";body.style.margin="6px 0";
       const state=document.createElement("div");state.className="muted";state.textContent="Статус: "+(data.status||"pending")+" · "+(data.source||"Chatly");
-      info.append(title,body,state);
+      info.append(title,email,body,state);
       const actions=document.createElement("div");actions.style.cssText="display:flex;flex-direction:column;gap:6px;min-width:105px";
       for(const [label,value] of [["Одобрить","approved"],["Отклонить","rejected"]]){
         const btn=document.createElement("button");btn.textContent=label;btn.className=value==="approved"?"success":"danger";btn.style.cssText="width:100%;margin:0;font-size:12px";
         btn.addEventListener("click",async()=>{
           btn.disabled=true;
-          try{await updateDoc(doc(db,"appeals",item.id),{status:value,reviewedAt:serverTimestamp(),reviewedBy:ADMIN_UID});await loadAppeals();}
-          catch(error){status.textContent="Не удалось обновить апелляцию: "+errorText(error);btn.disabled=false;}
+          try{
+            await updateDoc(doc(db,"appeals",item.id),{status:value,reviewedAt:serverTimestamp(),reviewedBy:ADMIN_UID});
+            if(value==="approved"&&data.uid){
+              await updateDoc(doc(db,"users",data.uid),{banned:false,bannedAt:serverTimestamp(),bannedBy:ADMIN_UID});
+            }
+            await loadAppeals();
+          }catch(error){status.textContent="Не удалось обновить апелляцию: "+errorText(error);btn.disabled=false;}
         });
         actions.append(btn);
       }
