@@ -50,12 +50,16 @@
     #rejectCall,#hangupCall{background:#c43f55}
     #muteCall{background:#414258}
     #callHint{font-size:12px;color:#c6c4dc;margin-top:9px}
+  
+#globalMaintenanceScreen{position:fixed;inset:0;z-index:999999;display:none;align-items:center;justify-content:center;padding:24px;background:#101522;color:#f5f7ff;text-align:center}#globalMaintenanceScreen.visible{display:flex}#globalMaintenanceScreen .maintenanceCard{width:min(520px,100%);padding:30px;border:1px solid #465477;border-radius:22px;background:#1a2233}#globalMaintenanceScreen h1{font-size:25px;margin:0 0 12px}#globalMaintenanceScreen p{color:#bdc8e0;line-height:1.6}
   </style>
   <link rel="stylesheet" href="./chat-style.css?v=2">
 <link rel="stylesheet" href="./chatly-vk-refresh.css?v=7">
 <link rel="stylesheet" href="./chatly-desktop-chat.css?v=1">
 </head>
 <body>
+<div id="globalMaintenanceScreen" role="status" aria-live="polite"><div class="maintenanceCard"><div style="font-size:42px">🛠️</div><h1>Chatly на техническом обслуживании</h1><p>Мы временно проводим технические работы. Пожалуйста, зайди позже.</p></div></div>
+
   <header>
     <button id="back" type="button">←</button>
     <div style="flex:1;min-width:0">
@@ -183,6 +187,17 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+    const ADMIN_UID = "71glZGFXSrYum2HdrgG7wOENrC72";
+    let globalMaintenanceEnabled = false;
+    function renderGlobalMaintenance(){
+      const screen = $("globalMaintenanceScreen");
+      if(screen) screen.classList.toggle("visible", globalMaintenanceEnabled && auth.currentUser?.uid !== ADMIN_UID);
+    }
+    onSnapshot(doc(db,"systemSettings","global"), snapshot => {
+      globalMaintenanceEnabled = snapshot.exists() && snapshot.data().maintenance === true;
+      renderGlobalMaintenance();
+    }, error => console.error("Maintenance status:",error));
+
     const storage = getStorage(app);
 
     const $ = id => document.getElementById(id);
@@ -1363,6 +1378,7 @@
 
     // Авторизация и наблюдение за блокировкой в реальном времени
     onAuthStateChanged(auth, async user => {
+      renderGlobalMaintenance();
       stopChatListeners();
 
       if (stopOwnProfile) {
