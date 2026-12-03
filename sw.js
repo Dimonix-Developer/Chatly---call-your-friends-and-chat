@@ -10,9 +10,6 @@ self.addEventListener("notificationclick", event => {
   const data = event.notification.data || {};
   const target = new URL(data.url || "./", self.registration.scope);
 
-  // Передаём действие странице приложения. Для ответа на звонок страница
-  // попросит пользователя подтвердить действие кнопкой внутри Chatly:
-  // браузер не всегда разрешает включать микрофон из фонового уведомления.
   if (data.callId && (event.action === "accept" || event.action === "reject")) {
     target.searchParams.set("incomingCall", data.callId);
     target.searchParams.set("callAction", event.action);
@@ -23,8 +20,23 @@ self.addEventListener("notificationclick", event => {
 
   event.notification.close();
   event.waitUntil((async () => {
-    // Открываем URL с параметрами действия напрямую. Переиспользование
-    // старой вкладки через navigate() на Android иногда теряло параметры.
-    return await self.clients.openWindow(target.href);
+    const windows = await self.clients.matchAll({
+      type: "window",
+      includeUncontrolled: true
+    });
+    const appWindow = windows.find(client =>
+      new URL(client.url).origin === target.origin &&
+      new URL(client.url).pathname.startsWith(new URL(self.registration.scope).pathname)
+    );
+
+    if (appWindow) {
+      appWindow.postMessage({
+        type: "CHATLY_NOTIFICATION_CLICK",
+        url: target.href
+      });
+      return;
+    }
+
+    await self.clients.openWindow(target.href);
   })());
 });
