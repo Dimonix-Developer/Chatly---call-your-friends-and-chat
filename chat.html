@@ -302,8 +302,17 @@
     function renderMessage(data) {
       const wrap = document.createElement("article");
 
+      const allowedEffects = ["hologram", "glow", "sparkle", "neon"];
+      const effect = allowedEffects.includes(data.effect) ? data.effect : "none";
+
       wrap.className =
-        "message" + (data.uid === currentUser.uid ? " mine" : "");
+        "message" +
+        (data.uid === currentUser.uid ? " mine" : "") +
+        (effect !== "none" ? " effect-" + effect : "");
+
+      if (effect !== "none") {
+        wrap.dataset.effect = effect;
+      }
 
       const sender = document.createElement("div");
       sender.className = "sender";
