@@ -35,6 +35,16 @@
     input[type=file]{display:none}
     #callPanel{display:none;margin:10px;padding:12px;background:#202133;border:1px solid #414258;border-radius:16px}
     #callPanel p{margin:0 0 10px;line-height:1.4}
+    body.chatly-call-open #callPanel{
+      display:block;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));
+      z-index:20;margin:0;padding:16px;background:#202133;border:1px solid #7770b5;
+      border-radius:20px;box-shadow:0 12px 48px rgba(0,0,0,.55)
+    }
+    body.chatly-call-open #callPanel p:first-child{font-size:18px;font-weight:700}
+    body.chatly-call-open #messages{padding-bottom:190px}
+    @media(min-width:700px){
+      body.chatly-call-open #callPanel{left:auto;right:20px;bottom:20px;width:min(390px,calc(100vw - 40px))}
+    }
     #callButtons{display:flex;gap:8px;flex-wrap:wrap}
     #callButtons button{flex:1;min-width:95px}
     #acceptCall{background:#21865b}
@@ -784,6 +794,7 @@
 
     function setCallButtons(mode) {
       callPanel.style.display = mode === "hidden" ? "none" : "block";
+      document.body.classList.toggle("chatly-call-open", mode !== "hidden");
 
       acceptCallBtn.hidden = mode !== "incoming";
       rejectCallBtn.hidden = mode !== "incoming";
