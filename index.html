@@ -383,13 +383,15 @@ function startIncomingMessageNotifications(user){
           try{
             const senderSnap=await getDoc(doc(db,"users",message.uid));
             const senderName=senderSnap.exists()?(senderSnap.data().username||"Пользователь"):"Пользователь";
-            const body=message.type==="image"?"📷 Отправил(а) фотографию":String(message.text||"Новое сообщение").slice(0,140);
+            const body=message.type==="image"?"📷 Отправил(а) фотографию":String(message.text||"Новое сообщение");
             const registration=chatlyServiceWorker||await navigator.serviceWorker.ready;
             await registration.showNotification("@"+senderName+" · Chatly",{
               body,
-              tag:"chatly-message-"+chatId+"-"+message.id,
+              tag:"chatly-message-"+chatId,
               renotify:true,
-              data:{url:"./chat.html?uid="+encodeURIComponent(message.uid)}
+              requireInteraction:true,
+              actions:[{action:"reply",title:"Ответить"}],
+              data:{url:"./chat.html?uid="+encodeURIComponent(message.uid),messageId:message.id,chatId}
             });
           }catch(error){console.warn("Chatly incoming message notification:",error);}
         }
