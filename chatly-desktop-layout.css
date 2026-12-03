@@ -217,3 +217,15 @@
  .chatly-mobile-nav-button.active{background:#292b31!important;color:#fff!important;border-color:rgba(255,255,255,.14)!important}
  body{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
 }
+
+
+/* Logged-out state: remove authenticated shell layout completely. */
+@media(min-width:900px){
+ body:not(.chatly-authenticated){display:block!important;grid-template-columns:none!important;grid-template-rows:none!important;min-height:100vh}
+ body:not(.chatly-authenticated)>header{position:relative;grid-column:auto;grid-row:auto}
+ body:not(.chatly-authenticated)>main{grid-column:auto;grid-row:auto;width:min(650px,94%);margin:25px auto}
+}
+@media(max-width:899px){
+ body:not(.chatly-authenticated){padding-bottom:0!important}
+ body:not(.chatly-authenticated)>main{padding-bottom:0!important}
+}
