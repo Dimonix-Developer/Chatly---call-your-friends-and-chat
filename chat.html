@@ -299,6 +299,31 @@
       return options;
     }
 
+    async function showIncomingCallNotification(call) {
+      if (!currentUser || !targetUser || !("Notification" in window) || Notification.permission !== "granted") return;
+      if (document.visibilityState === "visible" && document.hasFocus()) return;
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        await registration.showNotification("📞 Входящий звонок · Chatly", {
+          body: "@" + (targetUser.username || "Пользователь") + " звонит вам",
+          tag: "chatly-call-" + call.id,
+          renotify: true,
+          requireInteraction: true,
+          actions: [
+            { action: "accept", title: "Принять" },
+            { action: "reject", title: "Отклонить" }
+          ],
+          data: {
+            url: "./chat.html?uid=" + encodeURIComponent(call.callerUid),
+            callId: call.id,
+            callerUid: call.callerUid
+          }
+        });
+      } catch (error) {
+        console.warn("Chatly call notification could not be shown:", error);
+      }
+    }
+
     async function showIncomingMessageNotification(data) {
       if (!currentUser || !targetUser || data.uid === currentUser.uid) return;
       if (!("Notification" in window) || Notification.permission !== "granted") return;
@@ -1010,11 +1035,13 @@
 
           const data = snapshot.data();
 
-          if (data.status === "rejected" || data.status === "ended") {
+          if (data.status === "rejected" || data.status === "ended" || data.status === "missed") {
             resetCallUI(
               data.status === "rejected"
                 ? "Собеседник отклонил звонок."
-                : "Звонок завершён."
+                : data.status === "missed"
+                  ? "Нет ответа. Звонок пропущен."
+                  : "Звонок завершён."
             );
 
             return;
@@ -1108,9 +1135,10 @@
 
           if (
             callData.status === "ended" ||
-            callData.status === "rejected"
+            callData.status === "rejected" ||
+            callData.status === "missed"
           ) {
-            resetCallUI("Звонок завершён.");
+            resetCallUI(callData.status === "missed" ? "Нет ответа. Звонок пропущен." : "Звонок завершён.");
           }
         }, explainError);
 
@@ -1196,6 +1224,21 @@
         callHint.textContent = "Вам звонит пользователь Chatly.";
 
         setCallButtons("incoming");
+        showIncomingCallNotification(incoming);
+
+        const callParams = new URLSearchParams(location.search);
+        const requestedCallId = callParams.get("incomingCall");
+        const requestedAction = callParams.get("callAction");
+        if (requestedCallId === incoming.id && (requestedAction === "accept" || requestedAction === "reject")) {
+          callParams.delete("incomingCall");
+          callParams.delete("callAction");
+          history.replaceState({}, "", location.pathname + (callParams.toString() ? "?" + callParams.toString() : ""));
+          setTimeout(() => {
+            if (activeCallId !== incoming.id || !handlingIncoming) return;
+            if (requestedAction === "accept") acceptCall();
+            else rejectCall();
+          }, 250);
+        }
 
         getDoc(doc(db, "users", incoming.callerUid))
           .then(profile => {
