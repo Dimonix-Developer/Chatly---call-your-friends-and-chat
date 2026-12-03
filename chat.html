@@ -494,10 +494,9 @@
 
       if (accessBlocked) return;
 
-      const messagesQuery = query(
-        collection(db, "chats", chatId, "messages"),
-        orderBy("createdAt", "asc")
-      );
+      // Подписываемся на всю коллекцию без orderBy:
+      // так отображаются и старые сообщения, у которых может отсутствовать createdAt.
+      const messagesQuery = collection(db, "chats", chatId, "messages");
 
       if (stopMessages) {
         stopMessages();
@@ -506,22 +505,32 @@
       stopMessages = onSnapshot(messagesQuery, snapshot => {
         if (accessBlocked) return;
 
-        messagesEl.replaceChildren();
-
-        if (snapshot.empty) {
-          showEmpty("Пока нет сообщений. Напишите первым!");
-          return;
-        }
-
-        snapshot.forEach(messageDoc => {
-          messagesEl.appendChild(renderMessage(messageDoc.data()));
+        const orderedMessages = snapshot.docs.slice().sort((a, b) => {
+          const aTime = a.data().createdAt?.toMillis?.() || 0;
+          const bTime = b.data().createdAt?.toMillis?.() || 0;
+          return aTime - bTime;
         });
 
-        messagesEl.scrollTop = messagesEl.scrollHeight;
+        messagesEl.replaceChildren();
 
-      }, explainError);
+        if (orderedMessages.length === 0) {
+          showEmpty("Пока нет сообщений. Напишите первым!");
+        } else {
+          orderedMessages.forEach(messageDoc => {
+            messagesEl.appendChild(renderMessage(messageDoc.data()));
+          });
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
 
-      statusEl.textContent = "Чат подключён";
+        statusEl.textContent = "Чат подключён · сообщения обновляются";
+      }, error => {
+        console.error("Chatly messages listener failed:", error);
+        statusEl.textContent = "Нет доступа к сообщениям";
+        explainError(error);
+        notice("Не удалось получить сообщения из Firebase. Проверьте Firestore Rules и подключение.", true);
+      });
+
+      statusEl.textContent = "Чат подключён · ожидаем сообщения";
     }
 
     async function sendText(event) {
