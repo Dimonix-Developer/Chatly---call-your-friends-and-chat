@@ -242,6 +242,7 @@ setTimeout(hideChatlyLoader,12000);
 
 let authVersion=0,searchVersion=0,recentVersion=0;
 let stopChatsListener=null;
+let stopIncomingCallNotifications=null;
 let chatlyServiceWorker=null;
 let loginVerifier=null,linkVerifier=null;
 let loginConfirmation=null,linkConfirmation=null;
@@ -312,6 +313,39 @@ async function registerChatlyServiceWorker(){
     $("notificationStatus").textContent="Не удалось подключить sw.js. Проверь, что файл есть в корне сайта.";return null;
   }
 }
+function startIncomingCallNotifications(user){
+  if(stopIncomingCallNotifications){stopIncomingCallNotifications();stopIncomingCallNotifications=null;}
+  if(!user)return;
+  const incomingCallsQuery=query(collection(db,"calls"),where("calleeUid","==",user.uid));
+  stopIncomingCallNotifications=onSnapshot(incomingCallsQuery,async snapshot=>{
+    if(!("Notification" in window)||Notification.permission!=="granted")return;
+    for(const change of snapshot.docChanges()){
+      if(change.type!=="added")continue;
+      const call={id:change.doc.id,...change.doc.data()};
+      if(call.status!=="ringing"||call.callerUid===user.uid)continue;
+      const created=call.createdAt?.toMillis?.()||0;
+      if(created&&Date.now()-created>60000)continue;
+      try{
+        const profile=await getDoc(doc(db,"users",call.callerUid));
+        const callerName=profile.exists()?(profile.data().username||"Пользователь"):"Пользователь";
+        const registration=chatlyServiceWorker||await navigator.serviceWorker.ready;
+        await registration.showNotification("📞 Входящий звонок · Chatly",{
+          body:"@"+callerName+" звонит вам",
+          tag:"chatly-call-"+call.id,
+          renotify:true,
+          requireInteraction:true,
+          actions:[{action:"accept",title:"Принять"},{action:"reject",title:"Отклонить"}],
+          data:{
+            url:"./chat.html?uid="+encodeURIComponent(call.callerUid),
+            callId:call.id,
+            callerUid:call.callerUid
+          }
+        });
+      }catch(error){console.warn("Incoming call notification:",error);}
+    }
+  },error=>console.error("Incoming call listener:",error));
+}
+
 function updateNotificationStatus(){
   const status=$("notificationStatus");
   if(!status)return;
@@ -862,6 +896,7 @@ onAuthStateChanged(auth,async user=>{
     $("adminPanel").classList.toggle("hidden",!user||user.uid!==ADMIN_UID);
 
     if(!user){
+      startIncomingCallNotifications(null);
       startRecentSync(null);
       setProfileSectionsVisible(false);
       renderMyName("",{});
@@ -874,6 +909,7 @@ onAuthStateChanged(auth,async user=>{
     }
 
     updateNotificationStatus();
+    startIncomingCallNotifications(user);
     renderMyName(user.displayName||"пользователь",{});
     startRecentSync(user);
     $("recentUsersStatus").textContent="Синхронизируем историю с Firebase…";
