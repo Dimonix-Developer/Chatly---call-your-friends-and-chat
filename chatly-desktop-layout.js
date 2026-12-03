@@ -60,6 +60,6 @@
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",render,{once:true});else render();
   [desktop,mobile].forEach(q=>{if(q.addEventListener)q.addEventListener("change",render);else window.addEventListener("resize",render);});
   const app=document.getElementById("appPanel");
-  if(app)new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:["class"]});
+  if(app)new MutationObserver(render).observe(app,{attributes:true,attributeFilter:["class"]});
   window.addEventListener("pageshow",sync);
 })();
