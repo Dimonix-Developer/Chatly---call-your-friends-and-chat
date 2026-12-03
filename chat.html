@@ -135,6 +135,7 @@
       runTransaction,
       collection,
       addDoc,
+      writeBatch,
       query,
       orderBy,
       onSnapshot,
@@ -288,8 +289,11 @@
     function getMessageOptions() {
       const seconds = Number(messageExpiryEl.value);
 
+      const allowedEffects = ["none", "hologram", "glow", "sparkle", "neon"];
+      const selectedEffect = messageEffectEl.value;
+
       const options = {
-        effect: messageEffectEl.value
+        effect: allowedEffects.includes(selectedEffect) ? selectedEffect : "none"
       };
 
       if (seconds > 0) {
@@ -460,6 +464,18 @@
       }
     }
 
+    async function markChatRead() {
+      if (!chatId || !currentUser || accessBlocked) return;
+      try {
+        await updateDoc(doc(db, "chats", chatId), {
+          [`lastReadBy.${currentUser.uid}`]: serverTimestamp()
+        });
+      } catch (error) {
+        // Отметка прочтения не должна мешать загрузке и отправке сообщений.
+        console.warn("Chatly read marker update failed:", error);
+      }
+    }
+
     async function openOrCreateChat() {
       if (accessBlocked) return;
 
@@ -493,13 +509,7 @@
       });
 
       if (accessBlocked) return;
-      try {
-        await updateDoc(doc(db, "chats", chatId), {
-          [`lastReadBy.${currentUser.uid}`]: serverTimestamp()
-        });
-      } catch (error) {
-        console.warn("Could not update chat read marker:", error);
-      }
+      await markChatRead();
 
       // Подписываемся на всю коллекцию без orderBy:
       // так отображаются и старые сообщения, у которых может отсутствовать createdAt.
@@ -530,6 +540,9 @@
         }
 
         statusEl.textContent = "Чат подключён · сообщения обновляются";
+        // Обновляем отметку прочтения и после получения новых сообщений,
+        // а не только при первом открытии переписки.
+        markChatRead();
       }, error => {
         console.error("Chatly messages listener failed:", error);
         statusEl.textContent = "Нет доступа к сообщениям";
@@ -559,23 +572,24 @@
       try {
         const options = getMessageOptions();
 
-        await addDoc(collection(db, "chats", chatId, "messages"), {
+        // Одним batch сохраняем сообщение и обновляем превью чата.
+        // Оба действия соответствуют отдельным разрешениям Firestore Rules.
+        const messageRef = doc(collection(db, "chats", chatId, "messages"));
+        const batch = writeBatch(db);
+        batch.set(messageRef, {
           type: "text",
-          text,
+          text: text.slice(0, 5000),
           uid: currentUser.uid,
           effect: options.effect,
           expiresAt: options.expiresAt || null,
           createdAt: serverTimestamp()
         });
-        try {
-          await updateDoc(doc(db, "chats", chatId), {
-            lastMessage: text.slice(0, 140),
-            lastSenderUid: currentUser.uid,
-            lastMessageAt: serverTimestamp()
-          });
-        } catch (metadataError) {
-          console.warn("Message sent, but chat preview could not be updated:", metadataError);
-        }
+        batch.update(doc(db, "chats", chatId), {
+          lastMessage: text.slice(0, 140),
+          lastSenderUid: currentUser.uid,
+          lastMessageAt: serverTimestamp()
+        });
+        await batch.commit();
 
         inputEl.value = "";
 
@@ -648,7 +662,10 @@
 
         const imageOptions = getMessageOptions();
 
-        await addDoc(collection(db, "chats", chatId, "messages"), {
+        // Сохраняем фото-сообщение и превью чата одной атомарной операцией.
+        const imageMessageRef = doc(collection(db, "chats", chatId, "messages"));
+        const batch = writeBatch(db);
+        batch.set(imageMessageRef, {
           type: "image",
           imageUrl,
           imagePath,
@@ -657,15 +674,12 @@
           expiresAt: imageOptions.expiresAt || null,
           createdAt: serverTimestamp()
         });
-        try {
-          await updateDoc(doc(db, "chats", chatId), {
-            lastMessage: "📷 Фото",
-            lastSenderUid: currentUser.uid,
-            lastMessageAt: serverTimestamp()
-          });
-        } catch (metadataError) {
-          console.warn("Photo sent, but chat preview could not be updated:", metadataError);
-        }
+        batch.update(doc(db, "chats", chatId), {
+          lastMessage: "📷 Фото",
+          lastSenderUid: currentUser.uid,
+          lastMessageAt: serverTimestamp()
+        });
+        await batch.commit();
 
         notice("Фотография отправлена.");
 
