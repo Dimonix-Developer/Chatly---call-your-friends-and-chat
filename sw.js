@@ -9,10 +9,15 @@ self.addEventListener("activate", event => {
 self.addEventListener("notificationclick", event => {
   event.notification.close();
 
-  const targetUrl = new URL(
-    event.notification.data?.url || "./",
-    self.location.href
-  ).href;
+  const data = event.notification.data || {};
+  const target = new URL(data.url || "./", self.location.href);
+
+  if (data.callId && (event.action === "accept" || event.action === "reject")) {
+    target.searchParams.set("incomingCall", data.callId);
+    target.searchParams.set("callAction", event.action);
+  }
+
+  const targetUrl = target.href;
 
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({
