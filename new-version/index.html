@@ -74,8 +74,49 @@
     .chatly-interface-setting input:checked:before{transform:translateX(20px);background:#111}
   </style>
 
+
+<style id="chatly-keep-update-choice-style">
+#chatlyKeepUpdatePrompt{position:fixed;inset:0;z-index:200001;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#chatlyKeepUpdatePrompt .keep-update-card{width:min(480px,100%);padding:28px 24px 24px;border:1px solid rgba(255,255,255,.16);border-radius:26px;background:linear-gradient(145deg,#202127,#090a0d);color:#fff;text-align:center;box-shadow:0 24px 80px #0009}
+#chatlyKeepUpdatePrompt h2{margin:0 0 12px;font-size:clamp(23px,5vw,32px);line-height:1.2;color:#fff}
+#chatlyKeepUpdatePrompt p{margin:0 0 22px;color:#c6c7cc;font-size:15px;line-height:1.55}
+#chatlyKeepUpdatePrompt .keep-update-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#chatlyKeepUpdatePrompt button{width:100%!important;min-height:48px;margin:0!important;padding:12px 14px!important;border-radius:14px!important;font-size:15px!important;white-space:normal}
+#chatlyKeepUpdatePrompt #chatlyKeepUpdateYes{background:linear-gradient(135deg,#7588ff,#aebaff)!important;color:#fff!important}
+#chatlyKeepUpdatePrompt #chatlyKeepUpdateNo{background:#292b31!important;color:#fff!important;border:1px solid rgba(255,255,255,.18)!important}
+@media(max-width:520px){#chatlyKeepUpdatePrompt{padding:14px}#chatlyKeepUpdatePrompt .keep-update-card{padding:24px 18px 18px;border-radius:22px}#chatlyKeepUpdatePrompt .keep-update-actions{grid-template-columns:1fr}#chatlyKeepUpdatePrompt button{min-height:50px}}
+</style>
 </head>
 <body>
+<div id="chatlyKeepUpdatePrompt" role="dialog" aria-modal="true" aria-labelledby="chatlyKeepUpdateTitle">
+  <section class="keep-update-card">
+    <h2 id="chatlyKeepUpdateTitle">Хотите оставить обновление?</h2>
+    <p>Если нажать «Да», новый интерфейс станет обычным Chatly на этом устройстве. В любой момент можно вернуться к классической версии.</p>
+    <div class="keep-update-actions">
+      <button type="button" id="chatlyKeepUpdateYes">Да, оставить</button>
+      <button type="button" id="chatlyKeepUpdateNo">Нет, пока старая версия</button>
+    </div>
+  </section>
+</div>
+<script>
+(() => {
+  const key="chatly_keep_new_interface_v1";
+  const prompt=document.getElementById("chatlyKeepUpdatePrompt");
+  if(!prompt)return;
+  try{
+    if(localStorage.getItem(key)==="yes"){prompt.remove();return;}
+  }catch(e){}
+  document.body.classList.add("modal-open");
+  document.getElementById("chatlyKeepUpdateYes").addEventListener("click",()=>{
+    try{localStorage.setItem(key,"yes");localStorage.setItem("chatly_new_interface_enabled_v2","true");}catch(e){}
+    prompt.remove();document.body.classList.remove("modal-open");
+  });
+  document.getElementById("chatlyKeepUpdateNo").addEventListener("click",()=>{
+    try{localStorage.removeItem(key);}catch(e){}
+    location.replace("../");
+  });
+})();
+</script>
 <div id="chatlyLoader" class="chatly-loader">
   <div class="loader-logo">Chatly 💜</div>
   <div class="loader-spinner"></div>
