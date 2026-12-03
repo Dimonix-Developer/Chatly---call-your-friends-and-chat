@@ -385,14 +385,21 @@ function startIncomingMessageNotifications(user){
             const senderName=senderSnap.exists()?(senderSnap.data().username||"Пользователь"):"Пользователь";
             const body=message.type==="image"?"📷 Отправил(а) фотографию":String(message.text||"Новое сообщение");
             const registration=chatlyServiceWorker||await navigator.serviceWorker.ready;
-            await registration.showNotification("@"+senderName+" · Chatly",{
+            const notificationOptions={
               body,
               tag:"chatly-message-"+chatId,
               renotify:true,
               requireInteraction:true,
               actions:[{action:"reply",title:"Ответить"}],
               data:{url:"./chat.html?uid="+encodeURIComponent(message.uid),messageId:message.id,chatId}
-            });
+            };
+            try{
+              await registration.showNotification("@"+senderName+" · Chatly",notificationOptions);
+            }catch(notificationError){
+              console.warn("Chatly reply action unavailable; showing a basic notification:",notificationError);
+              delete notificationOptions.actions;
+              await registration.showNotification("@"+senderName+" · Chatly",notificationOptions);
+            }
           }catch(error){console.warn("Chatly incoming message notification:",error);}
         }
       },error=>console.warn("Chatly message listener:",error));
