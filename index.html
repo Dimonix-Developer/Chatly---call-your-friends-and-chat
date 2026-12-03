@@ -354,22 +354,92 @@ function addBadges(parent,profile={}){
 function renderMyName(username,profile={}){
   const target=$("myUsername");target.replaceChildren(document.createTextNode(username||"пользователь"));addBadges(target,profile);
 }
-function addUserRow(container,username,uid,subtitle,profile={}){
+function addUserRow(container,username,uid,subtitle,profile={},unreadCount=0){
   const row=document.createElement("div");row.className="entry";
   const info=document.createElement("div");info.className="entryInfo";
+  const title=document.createElement("div");title.style.display="flex";title.style.alignItems="center";title.style.gap="8px";title.style.flexWrap="wrap";
   const name=document.createElement("strong");name.append(document.createTextNode("@"+username));addBadges(name,profile);
+  title.append(name);
+  if(unreadCount>0){
+    const count=document.createElement("span");count.className="chatlyUnreadCount";
+    count.textContent=unreadCount>99?"99+":String(unreadCount);
+    count.setAttribute("aria-label",unreadCount+" непрочитанных сообщений");
+    count.style.cssText="display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:#7588ff;color:#fff;font-size:12px;font-weight:700;box-sizing:border-box";
+    title.append(count);
+  }
   const detail=document.createElement("div");detail.className="muted";detail.textContent=subtitle;
   const button=document.createElement("button");button.textContent="Написать";
   button.addEventListener("click",()=>{if(auth.currentUser&&uid)location.href="chat.html?uid="+encodeURIComponent(uid);});
-  info.append(name,detail);row.append(info,button);container.append(row);
+  info.append(title,detail);row.append(info,button);container.append(row);
 }
 let recentCloudItems=[];
 let recentCloudLoaded=false;
 let stopRecentListener=null;
+let incomingChatItems=[];
+let incomingChatStops=new Map();
+let incomingChatStates=new Map();
+function stopIncomingChats(){
+  for(const stop of incomingChatStops.values())stop();
+  incomingChatStops.clear();incomingChatStates.clear();incomingChatItems=[];stopChatsListener?.();stopChatsListener=null;
+}
+function refreshIncomingChatItem(chatId){
+  const state=incomingChatStates.get(chatId);if(!state)return;
+  const messages=state.messages||[];
+  const incoming=messages.filter(m=>m.uid!==auth.currentUser?.uid);
+  if(!incoming.length){
+    incomingChatItems=incomingChatItems.filter(x=>x.chatId!==chatId);
+    renderRecent();return;
+  }
+  const readAt=state.chatData?.lastReadBy?.[auth.currentUser.uid]?.toMillis?.()||0;
+  const unread=incoming.filter(m=>{
+    const created=m.createdAt?.toMillis?.();
+    return !readAt || !created || created>readAt;
+  }).length;
+  const item={uid:state.otherUid,username:state.username||"пользователь",unreadCount:unread,hasIncoming:true,chatId};
+  incomingChatItems=[item,...incomingChatItems.filter(x=>x.chatId!==chatId)];
+  renderRecent();
+}
+function startIncomingChats(user){
+  stopIncomingChats();
+  if(!user)return;
+  const chatsQuery=query(collection(db,"chats"),where("members","array-contains",user.uid));
+  stopChatsListener=onSnapshot(chatsQuery,snapshot=>{
+    const activeIds=new Set(snapshot.docs.map(d=>d.id));
+    for(const [chatId,stop] of incomingChatStops){
+      if(!activeIds.has(chatId)){stop();incomingChatStops.delete(chatId);incomingChatStates.delete(chatId);}
+    }
+    snapshot.docs.forEach(chatDoc=>{
+      const chatId=chatDoc.id,chatData=chatDoc.data();
+      const otherUid=Array.isArray(chatData.members)?chatData.members.find(id=>id!==user.uid):null;
+      if(!otherUid)return;
+      const state=incomingChatStates.get(chatId)||{otherUid,username:"пользователь",messages:[]};
+      state.chatData=chatData;state.otherUid=otherUid;incomingChatStates.set(chatId,state);
+      if(!state.profileLoading){
+        state.profileLoading=true;
+        getDoc(doc(db,"users",otherUid)).then(profileSnap=>{
+          state.username=profileSnap.exists()?(profileSnap.data().username||"пользователь"):"пользователь";
+          state.profile=profileSnap.exists()?profileSnap.data():{};
+          refreshIncomingChatItem(chatId);
+        }).catch(error=>console.warn("Incoming sender profile:",error));
+      }
+      if(!incomingChatStops.has(chatId)){
+        const messagesRef=collection(db,"chats",chatId,"messages");
+        const stop=onSnapshot(messagesRef,messageSnap=>{
+          state.messages=messageSnap.docs.map(d=>d.data());
+          refreshIncomingChatItem(chatId);
+        },error=>console.warn("Incoming chat messages listener:",error));
+        incomingChatStops.set(chatId,stop);
+      }else refreshIncomingChatItem(chatId);
+    });
+  },error=>{
+    console.error("Incoming chats listener:",error);
+    $("recentUsersStatus").textContent="Не удалось проверить входящие сообщения: "+errorText(error);
+  });
+}
 function startRecentSync(user){
   if(stopRecentListener){stopRecentListener();stopRecentListener=null;}
   recentCloudItems=[];recentCloudLoaded=false;
-  if(!user){renderRecent();return;}
+  if(!user){stopIncomingChats();renderRecent();return;}
   const recentRef=doc(db,"users",user.uid,"recentSearches","list");
   stopRecentListener=onSnapshot(recentRef,snap=>{
     recentCloudItems=snap.exists()&&Array.isArray(snap.data().items)?snap.data().items.filter(x=>x&&x.uid&&x.username).slice(0,20):[];
@@ -380,6 +450,7 @@ function startRecentSync(user){
     recentCloudLoaded=true;
     $("recentUsersStatus").textContent="Не удалось синхронизировать историю с Firebase: "+errorText(error);
   });
+  startIncomingChats(user);
 }
 async function saveRecent(username,uid){
   const user=auth.currentUser;if(!user)return;
@@ -399,17 +470,26 @@ async function renderRecent(){
   const version=++recentVersion;const list=$("recentUsersList");list.replaceChildren();
   if(!auth.currentUser){$("recentUsersStatus").textContent="Войди, чтобы увидеть историю поиска.";return;}
   if(!recentCloudLoaded){$("recentUsersStatus").textContent="Синхронизируем историю с Firebase…";return;}
-  const recent=recentCloudItems;
-  if(!recent.length){$("recentUsersStatus").textContent="Пока никого нет. Найди пользователя выше.";return;}
-  $("recentUsersStatus").textContent="Загружаем историю…";
+  const merged=new Map();
+  incomingChatItems.forEach(item=>merged.set(item.uid,item));
+  recentCloudItems.forEach(item=>{if(!merged.has(item.uid))merged.set(item.uid,item);});
+  const recent=Array.from(merged.values());
+  if(!recent.length){$("recentUsersStatus").textContent="Пока никто не писал. Найди пользователя выше.";return;}
+  $("recentUsersStatus").textContent="Загружаем список…";
   for(const item of recent){
     if(version!==recentVersion)return;
     try{
       const snap=await getDoc(doc(db,"users",item.uid));if(version!==recentVersion)return;
-      addUserRow(list,snap.exists()?(snap.data().username||item.username):item.username,item.uid,"Недавно искал",snap.exists()?snap.data():{});
-    }catch{if(version!==recentVersion)return;addUserRow(list,item.username,item.uid,"Недавно искал",{});}
+      const username=snap.exists()?(snap.data().username||item.username):item.username;
+      const subtitle=item.hasIncoming?(item.unreadCount>0?"Непрочитанных сообщений: "+item.unreadCount:"Входящие сообщения"):"Недавно искал";
+      addUserRow(list,username,item.uid,subtitle,snap.exists()?snap.data():{},item.unreadCount||0);
+    }catch{
+      if(version!==recentVersion)return;
+      const subtitle=item.hasIncoming?(item.unreadCount>0?"Непрочитанных сообщений: "+item.unreadCount:"Входящие сообщения"):"Недавно искал";
+      addUserRow(list,item.username,item.uid,subtitle,{},item.unreadCount||0);
+    }
   }
-  if(version===recentVersion)$("recentUsersStatus").textContent="История поиска синхронизирована с Firebase";
+  if(version===recentVersion)$("recentUsersStatus").textContent="Список обновляется автоматически";
 }
 
 /* СОЗДАНИЕ ПРОФИЛЯ ДЛЯ НОВЫХ GOOGLE/PHONE АККАУНТОВ */
