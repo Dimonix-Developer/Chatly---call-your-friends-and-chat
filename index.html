@@ -149,7 +149,7 @@
     <p id="notificationStatus" class="status">Проверяем поддержку уведомлений…</p>
     <button id="enableNotificationsBtn">🔔 Разрешить уведомления</button>
     <button id="testNotificationBtn" class="secondary">Проверить уведомление</button>
-    <p class="muted">Chatly покажет уведомления о новых сообщениях и входящих звонках, пока сайт открыт в браузере (в том числе в другой вкладке). Кнопки «Принять» и «Отклонить» доступны в уведомлении о звонке, если браузер поддерживает действия уведомлений. Если браузер полностью закрыт, уведомления не гарантируются.</p>
+    <p class="muted">Chatly показывает уведомления о новых сообщениях и входящих звонках, пока сайт открыт или работает в фоне. Уведомления при полностью закрытом браузере не гарантируются: для этого нужен Push-сервис.</p>
   </section>
   <section class="panel profile-required">
     <h2>🔵 Верификация профиля</h2>
@@ -243,6 +243,8 @@ setTimeout(hideChatlyLoader,12000);
 let authVersion=0,searchVersion=0,recentVersion=0;
 let stopChatsListener=null;
 let stopIncomingCallNotifications=null;
+let stopIncomingMessageNotifications=null;
+let chatlyMessageListeners=new Map();
 let chatlyServiceWorker=null;
 let loginVerifier=null,linkVerifier=null;
 let loginConfirmation=null,linkConfirmation=null;
@@ -344,6 +346,57 @@ function startIncomingCallNotifications(user){
       }catch(error){console.warn("Incoming call notification:",error);}
     }
   },error=>console.error("Incoming call listener:",error));
+}
+
+function startIncomingMessageNotifications(user){
+  if(stopIncomingMessageNotifications){stopIncomingMessageNotifications();stopIncomingMessageNotifications=null;}
+  for(const stop of chatlyMessageListeners.values())stop();
+  chatlyMessageListeners.clear();
+  if(!user)return;
+
+  const chatsQuery=query(collection(db,"chats"),where("members","array-contains",user.uid));
+  stopIncomingMessageNotifications=onSnapshot(chatsQuery,snapshot=>{
+    for(const change of snapshot.docChanges()){
+      const chatId=change.doc.id;
+      if(change.type==="removed"){
+        const stop=chatlyMessageListeners.get(chatId);
+        if(stop)stop();
+        chatlyMessageListeners.delete(chatId);
+        continue;
+      }
+      if(change.type!=="added"||chatlyMessageListeners.has(chatId))continue;
+
+      let firstMessagesSnapshot=true;
+      const messagesQuery=query(collection(db,"chats",chatId,"messages"));
+      const stop=onSnapshot(messagesQuery,async messagesSnapshot=>{
+        if(firstMessagesSnapshot){firstMessagesSnapshot=false;return;}
+        if(!("Notification" in window)||Notification.permission!=="granted")return;
+        if(document.visibilityState==="visible"&&document.hasFocus())return;
+
+        for(const messageChange of messagesSnapshot.docChanges()){
+          if(messageChange.type!=="added")continue;
+          const message={id:messageChange.doc.id,...messageChange.doc.data()};
+          if(!message.uid||message.uid===user.uid)continue;
+          const created=message.createdAt?.toMillis?.()||0;
+          if(created&&Date.now()-created>120000)continue;
+
+          try{
+            const senderSnap=await getDoc(doc(db,"users",message.uid));
+            const senderName=senderSnap.exists()?(senderSnap.data().username||"Пользователь"):"Пользователь";
+            const body=message.type==="image"?"📷 Отправил(а) фотографию":String(message.text||"Новое сообщение").slice(0,140);
+            const registration=chatlyServiceWorker||await navigator.serviceWorker.ready;
+            await registration.showNotification("@"+senderName+" · Chatly",{
+              body,
+              tag:"chatly-message-"+chatId+"-"+message.id,
+              renotify:true,
+              data:{url:"./chat.html?uid="+encodeURIComponent(message.uid)}
+            });
+          }catch(error){console.warn("Chatly incoming message notification:",error);}
+        }
+      },error=>console.warn("Chatly message listener:",error));
+      chatlyMessageListeners.set(chatId,stop);
+    }
+  },error=>console.warn("Chatly chats notification listener:",error));
 }
 
 function updateNotificationStatus(){
@@ -897,6 +950,7 @@ onAuthStateChanged(auth,async user=>{
 
     if(!user){
       startIncomingCallNotifications(null);
+      startIncomingMessageNotifications(null);
       startRecentSync(null);
       setProfileSectionsVisible(false);
       renderMyName("",{});
@@ -910,6 +964,7 @@ onAuthStateChanged(auth,async user=>{
 
     updateNotificationStatus();
     startIncomingCallNotifications(user);
+    startIncomingMessageNotifications(user);
     renderMyName(user.displayName||"пользователь",{});
     startRecentSync(user);
     $("recentUsersStatus").textContent="Синхронизируем историю с Firebase…";
