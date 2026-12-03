@@ -96,10 +96,9 @@
   try{
     if(localStorage.getItem(key)==="yes"){prompt.remove();return;}
   }catch(e){}
-  document.body.classList.add("modal-open");
   document.getElementById("chatlyKeepUpdateYes").addEventListener("click",()=>{
     try{localStorage.setItem(key,"yes");localStorage.setItem("chatly_new_interface_enabled_v2","true");}catch(e){}
-    prompt.remove();document.body.classList.remove("modal-open");
+    prompt.remove();
   });
   document.getElementById("chatlyKeepUpdateNo").addEventListener("click",()=>{
     try{localStorage.removeItem(key);}catch(e){}
