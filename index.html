@@ -611,9 +611,18 @@ function startPresence(user){
   stopPresence();presenceUid=user.uid;
   const touch=()=>{
     if(auth.currentUser?.uid!==user.uid||document.visibilityState!=="visible")return;
-    updateDoc(doc(db,"users",user.uid),{lastSeen:serverTimestamp(),deviceType:detectDeviceType()})
-      .then(()=>{const label=$("myPresenceStatus");if(label){label.textContent=deviceIcon(detectDeviceType())+" ● Ты в сети";label.style.color="#55d99a";}})
-      .catch(error=>console.warn("Presence update:",error));
+    const userRef=doc(db,"users",user.uid);
+    updateDoc(userRef,{lastSeen:serverTimestamp()})
+      .then(()=>{
+        const label=$("myPresenceStatus");
+        if(label){label.textContent=deviceIcon(detectDeviceType())+" ● Ты в сети";label.style.color="#55d99a";}
+        updateDoc(userRef,{deviceType:detectDeviceType()}).catch(error=>console.warn("Device type update:",error));
+      })
+      .catch(error=>{
+        console.warn("Presence update:",error);
+        const label=$("myPresenceStatus");
+        if(label){label.textContent="Не удалось обновить статус сети";label.style.color="#ffb86b";}
+      });
   };
   touch();presenceHeartbeat=setInterval(touch,15000);
 }
