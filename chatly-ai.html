@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101522">
+<title>Chatly AI — Beta</title>
+<style>
+:root{color-scheme:dark;--bg:#101522;--panel:#1a2233;--line:#2b3650;--text:#f4f5fb;--muted:#aab3c7;--accent:#9b8cff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#252342 0,var(--bg) 55%);color:var(--text);font:16px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;display:flex;justify-content:center}
+.app{width:min(900px,100%);height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;gap:12px;padding:17px 4px;border-bottom:1px solid var(--line)}
+.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#8274ff,#45c5d9);display:grid;place-items:center;font-size:23px}
+h1{font-size:18px;margin:0}small,.muted{color:var(--muted)}.beta{font-size:11px;background:#3a315f;color:#d9d2ff;border-radius:20px;padding:4px 8px;margin-left:6px}
+#status{margin-left:auto;font-size:12px;text-align:right;max-width:42%}
+#messages{flex:1;overflow:auto;padding:20px 2px;display:flex;flex-direction:column;gap:13px}
+.msg{max-width:88%;padding:12px 14px;border:1px solid var(--line);border-radius:17px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.user{align-self:flex-end;background:#35305a;border-color:#51477f}.assistant{align-self:flex-start;background:var(--panel)}
+.welcome{margin:auto;text-align:center;max-width:520px;padding:20px}.welcome .big{font-size:42px}.welcome h2{margin:8px 0}.welcome p{color:var(--muted);line-height:1.5}
+footer{padding:12px 0 16px;border-top:1px solid var(--line)}
+.note{font-size:12px;color:var(--muted);margin:0 2px 10px;line-height:1.4}
+.composer{display:flex;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px}
+textarea{flex:1;min-width:0;resize:none;max-height:140px;border:0;outline:0;background:transparent;color:var(--text);font:inherit;padding:9px}
+button{border:0;border-radius:13px;background:var(--accent);color:#17152b;font-weight:700;padding:0 16px;min-height:44px}
+button:disabled{opacity:.45}#load{background:#2c3450;color:var(--text);padding:10px 14px;margin-top:12px}
+.actions{display:flex;gap:8px;align-items:center}.actions button{min-height:38px}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div class="logo">✦</div><div><h1>Chatly AI <span class="beta">BETA</span></h1><small>Локальный ИИ-движок</small></div><div id="status">Модель не загружена</div></header>
+<main id="messages"><section class="welcome" id="welcome"><div class="big">✦</div><h2>Привет! Я Chatly AI</h2><p>Мой движок запускает языковую модель прямо в браузере. При первом запуске потребуется загрузить файлы модели — это может занять время и несколько сотен мегабайт.</p><button id="load">Загрузить ИИ</button></section></main>
+<footer><p class="note">После загрузки модель работает на устройстве. Скорость зависит от телефона и браузера. Не отправляй сюда пароли и секретные ключи.</p><div class="composer"><textarea id="prompt" rows="1" placeholder="Напиши сообщение..." disabled></textarea><button id="send" disabled>➤</button></div><div class="actions" style="margin-top:8px"><button id="clear" style="background:#2c3450;color:#e8eaff">Новый чат</button><small id="engineInfo">Модель: Qwen2.5 0.5B Instruct</small></div></footer>
+</div>
+<script type="module">
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2';
+env.allowLocalModels = false;
+env.useBrowserCache = true;
+const MODEL = 'onnx-community/Qwen2.5-0.5B-Instruct';
+const statusEl = document.getElementById('status');
+const messagesEl = document.getElementById('messages');
+const promptEl = document.getElementById('prompt');
+const sendBtn = document.getElementById('send');
+const loadBtn = document.getElementById('load');
+let generator = null;
+let history = [{role:'system',content:'Ты Chatly AI — дружелюбный помощник. Отвечай на русском языке, ясно и полезно. Если не знаешь ответ, честно скажи об этом.'}];
+function addMessage(role,text){const el=document.createElement('div');el.className='msg '+role;el.textContent=text;messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;return el}
+function setStatus(s){statusEl.textContent=s}
+async function loadModel(){
+ if(generator)return;
+ loadBtn.disabled=true;setStatus('Загружаю модель…');
+ try{
+  generator=await pipeline('text-generation',MODEL,{dtype:'q4',device:'webgpu',progress_callback:p=>{if(p.status==='progress'&&p.file)setStatus('Загрузка: '+p.file)}});
+ }catch(webgpuError){
+  try{setStatus('Запускаю CPU-режим…');generator=await pipeline('text-generation',MODEL,{dtype:'q4',device:'wasm'});}
+  catch(cpuError){console.error(webgpuError,cpuError);setStatus('Не удалось загрузить');loadBtn.disabled=false;alert('Не удалось загрузить модель. Проверь интернет, свободную память и поддержку браузера.');return}
+ }
+ document.getElementById('welcome')?.remove();loadBtn.remove();promptEl.disabled=false;sendBtn.disabled=false;setStatus('Готов к работе');promptEl.focus();
+}
+loadBtn.addEventListener('click',loadModel);
+async function send(){
+ const text=promptEl.value.trim();if(!text||!generator)return;
+ promptEl.value='';promptEl.disabled=true;sendBtn.disabled=true;
+ addMessage('user',text);history.push({role:'user',content:text});
+ const answerEl=addMessage('assistant','Думаю…');
+ try{
+  const result=await generator(history,{max_new_tokens:180, do_sample:true, temperature:0.7, top_p:0.8, repetition_penalty:1.1});
+  const generated=result[0].generated_text;
+  const answer=Array.isArray(generated)?generated[generated.length-1].content: String(generated).slice(String(generated).lastIndexOf(text)+text.length).trim();
+  answerEl.textContent=answer||'Не получилось сформировать ответ. Попробуй переформулировать.';
+  history.push({role:'assistant',content:answer});
+ }catch(e){console.error(e);answerEl.textContent='Ошибка генерации. Попробуй начать новый чат.';history.pop();setStatus('Ошибка');}
+ promptEl.disabled=false;sendBtn.disabled=false;promptEl.focus();messagesEl.scrollTop=messagesEl.scrollHeight;
+}
+sendBtn.addEventListener('click',send);
+promptEl.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+document.getElementById('clear').addEventListener('click',()=>{history=[history[0]];messagesEl.innerHTML='';addMessage('assistant','Новый чат готов. Чем помочь?')});
+</script>
+</body></html>
