@@ -347,10 +347,27 @@
       const seen = value?.toMillis?.() || (typeof value?.seconds === "number" ? value.seconds * 1000 : 0);
       return seen > 0 && Date.now() - seen < 60000;
     }
+    function detectDeviceType() {
+      const ua = navigator.userAgent || "";
+      if (!ua) return "unknown";
+      if (navigator.userAgentData && typeof navigator.userAgentData.mobile === "boolean") {
+        return navigator.userAgentData.mobile ? "phone" : "pc";
+      }
+      if (/iPhone|iPod|Android.*Mobile|Windows Phone|Mobile/i.test(ua)) return "phone";
+      if (/iPad|Android(?!.*Mobile)|Tablet/i.test(ua)) return "phone";
+      if (/Windows|Macintosh|Mac OS X|X11|Linux|CrOS/i.test(ua)) return "pc";
+      return "unknown";
+    }
+    function deviceIcon(type) {
+      if (type === "pc") return "🖥️";
+      if (type === "phone") return "📱";
+      return "❔";
+    }
     function renderTargetPresence() {
       if (!presenceStatusEl) return;
-      const online = profileIsOnline(targetUser || {});
-      presenceStatusEl.textContent = online ? "● В сети" : "○ Не в сети";
+      const profile = targetUser || {};
+      const online = profileIsOnline(profile);
+      presenceStatusEl.textContent = online ? (deviceIcon(profile.deviceType) + " ● В сети") : "○ Не в сети";
       presenceStatusEl.classList.toggle("online", online);
     }
     function markPresenceOffline(uid = auth.currentUser?.uid) {
@@ -364,7 +381,7 @@
       if (!user) return;
       const touch = () => {
         if (auth.currentUser?.uid !== user.uid || document.visibilityState !== "visible") return;
-        updateDoc(doc(db, "users", user.uid), { lastSeen: serverTimestamp() })
+        updateDoc(doc(db, "users", user.uid), { lastSeen: serverTimestamp(), deviceType: detectDeviceType() })
           .catch(error => console.warn("Presence update:", error));
       };
       touch();
