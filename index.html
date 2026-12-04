@@ -568,9 +568,14 @@ function lastSeenMillis(value){
 }
 function profileIsOnline(profile={}){
   const seen=lastSeenMillis(profile.lastSeen);
-  return seen>0 && Date.now()-seen<120000;
+  return seen>0 && Date.now()-seen<60000;
 }
 let presenceHeartbeat=null,presenceUid=null;
+function markPresenceOffline(uid=auth.currentUser?.uid){
+  if(!uid)return;
+  updateDoc(doc(db,"users",uid),{lastSeen:null})
+    .catch(error=>console.warn("Presence offline update:",error));
+}
 function stopPresence(){
   if(presenceHeartbeat){clearInterval(presenceHeartbeat);presenceHeartbeat=null;}
   presenceUid=null;
@@ -582,14 +587,18 @@ function startPresence(user){
   if(presenceUid===user.uid&&presenceHeartbeat)return;
   stopPresence();presenceUid=user.uid;
   const touch=()=>{
-    if(auth.currentUser?.uid!==user.uid)return;
+    if(auth.currentUser?.uid!==user.uid||document.visibilityState!=="visible")return;
     updateDoc(doc(db,"users",user.uid),{lastSeen:serverTimestamp()})
       .then(()=>{const label=$("myPresenceStatus");if(label){label.textContent="● Ты в сети";label.style.color="#55d99a";}})
       .catch(error=>console.warn("Presence update:",error));
   };
-  touch();presenceHeartbeat=setInterval(touch,30000);
+  touch();presenceHeartbeat=setInterval(touch,15000);
 }
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&auth.currentUser)startPresence(auth.currentUser);});
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible"&&auth.currentUser)startPresence(auth.currentUser);
+  else if(document.visibilityState==="hidden")markPresenceOffline();
+});
+window.addEventListener("pagehide",()=>markPresenceOffline());
 function addUserRow(container,username,uid,subtitle,profile={},unreadCount=0){
   const row=document.createElement("div");row.className="entry";
   const info=document.createElement("div");info.className="entryInfo";
