@@ -978,12 +978,30 @@
       sendImage(cameraInput.files?.[0]);
     });
 
-    // WebRTC: сигналинг через Firestore, звук напрямую между устройствами.
-    // Используются STUN-серверы. TURN пока не подключён.
+    // WebRTC: сигналинг через Firestore, STUN и TURN для более надёжного соединения.
     const rtcConfig = {
       iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
+        { urls: "stun:stun.relay.metered.ca:80" },
+        {
+          urls: "turn:global.relay.metered.ca:80",
+          username: "fc77bcf1ed43545244f3e544",
+          credential: "cx8iDmfVKowmYVa4"
+        },
+        {
+          urls: "turn:global.relay.metered.ca:80?transport=tcp",
+          username: "fc77bcf1ed43545244f3e544",
+          credential: "cx8iDmfVKowmYVa4"
+        },
+        {
+          urls: "turn:global.relay.metered.ca:443",
+          username: "fc77bcf1ed43545244f3e544",
+          credential: "cx8iDmfVKowmYVa4"
+        },
+        {
+          urls: "turns:global.relay.metered.ca:443?transport=tcp",
+          username: "fc77bcf1ed43545244f3e544",
+          credential: "cx8iDmfVKowmYVa4"
+        }
       ],
       iceCandidatePoolSize: 10
     };
