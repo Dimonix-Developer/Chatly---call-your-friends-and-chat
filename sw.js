@@ -30,10 +30,20 @@ self.addEventListener("notificationclick", event => {
     );
 
     if (appWindow) {
+      try {
+        if (typeof appWindow.navigate === "function") {
+          await appWindow.navigate(target.href);
+          await appWindow.focus();
+          return;
+        }
+      } catch (error) {
+        // Если навигация существующего окна недоступна, попробуем открыть адрес отдельно.
+      }
       appWindow.postMessage({
         type: "CHATLY_NOTIFICATION_CLICK",
         url: target.href
       });
+      await appWindow.focus();
       return;
     }
 
