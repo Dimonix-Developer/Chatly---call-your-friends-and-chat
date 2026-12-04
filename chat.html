@@ -24,7 +24,11 @@
     .message.mine{background:#6548d9;align-self:flex-end}
     .sender{font-size:12px;font-weight:bold;opacity:.8;margin-bottom:6px}
     .message-text{white-space:pre-wrap;line-height:1.4}
-    .message img{display:block;max-width:100%;width:auto;max-height:360px;object-fit:contain;border-radius:10px}
+    .message img{display:block;max-width:100%;width:auto;max-height:360px;object-fit:contain;border-radius:10px;cursor:zoom-in}
+    #imageViewer{position:fixed;inset:0;z-index:1000000;display:none;align-items:center;justify-content:center;padding:56px 12px 20px;background:rgba(0,0,0,.94)}
+    #imageViewer.open{display:flex}
+    #imageViewer img{display:block;max-width:96vw;max-height:88dvh;width:auto;height:auto;object-fit:contain;border-radius:8px}
+    #closeImageViewer{position:absolute;top:14px;right:14px;width:46px;height:46px;padding:0;border-radius:50%;font-size:28px;line-height:1;background:#24252c!important;background-image:none!important;border:1px solid #ffffff55!important;box-shadow:none!important}
     .time{margin-top:7px;text-align:right;font-size:11px;opacity:.7}
     #composer{position:sticky;bottom:0;background:#191a27;border-top:1px solid #303144;padding:10px;z-index:2}
     .tools{display:flex;gap:8px;margin-bottom:9px;flex-wrap:wrap}
@@ -61,6 +65,10 @@
 </head>
 <body>
 <div id="globalMaintenanceScreen" role="status" aria-live="polite"><div class="maintenanceCard"><div style="font-size:42px">🛠️</div><h1>Chatly на техническом обслуживании</h1><p>Мы временно проводим технические работы. Пожалуйста, зайди позже.</p></div></div>
+  <div id="imageViewer" role="dialog" aria-modal="true" aria-label="Просмотр фотографии">
+    <button id="closeImageViewer" type="button" aria-label="Закрыть просмотр">×</button>
+    <img id="imageViewerPhoto" alt="Фотография в полном размере">
+  </div>
 
   <header>
     <button id="back" type="button">←</button>
@@ -227,6 +235,32 @@
     const hangupCallBtn = $("hangupCall");
 
     const remoteAudio = $("remoteAudio");
+    const imageViewer = $("imageViewer");
+    const imageViewerPhoto = $("imageViewerPhoto");
+    const closeImageViewerBtn = $("closeImageViewer");
+
+    function closeImageViewer() {
+      imageViewer.classList.remove("open");
+      imageViewerPhoto.removeAttribute("src");
+      document.body.style.overflow = "";
+    }
+
+    function openImageViewer(src) {
+      if (!src) return;
+      imageViewerPhoto.src = src;
+      imageViewer.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+
+    closeImageViewerBtn.addEventListener("click", closeImageViewer);
+    imageViewer.addEventListener("click", event => {
+      if (event.target === imageViewer) closeImageViewer();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && imageViewer.classList.contains("open")) {
+        closeImageViewer();
+      }
+    });
 
     const messageEffectEl = $("messageEffect");
     const messageExpiryEl = $("messageExpiry");
@@ -577,6 +611,7 @@
         img.src = data.imageUrl;
         img.alt = "Фотография";
         img.loading = "lazy";
+        img.addEventListener("click", () => openImageViewer(data.imageUrl));
 
         img.addEventListener("error", () => {
           img.alt = "Не удалось загрузить фотографию";
