@@ -420,6 +420,90 @@
       }
     }
 
+    // Уведомления для всех переписок, даже когда открыт другой чат.
+    let stopAllChatsNotificationListener = null;
+    const allChatMessageListeners = new Map();
+
+    function stopAllChatMessageNotifications() {
+      if (stopAllChatsNotificationListener) {
+        stopAllChatsNotificationListener();
+        stopAllChatsNotificationListener = null;
+      }
+      for (const stop of allChatMessageListeners.values()) stop();
+      allChatMessageListeners.clear();
+    }
+
+    function startAllChatMessageNotifications(user) {
+      stopAllChatMessageNotifications();
+      if (!user) return;
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+      const userChatsQuery = query(
+        collection(db, "chats"),
+        where("members", "array-contains", user.uid)
+      );
+
+      stopAllChatsNotificationListener = onSnapshot(userChatsQuery, snapshot => {
+        for (const change of snapshot.docChanges()) {
+          const otherChatId = change.doc.id;
+          if (change.type === "removed") {
+            const stop = allChatMessageListeners.get(otherChatId);
+            if (stop) stop();
+            allChatMessageListeners.delete(otherChatId);
+            continue;
+          }
+          if (change.type !== "added" || allChatMessageListeners.has(otherChatId)) continue;
+
+          let initialSnapshot = true;
+          const stop = onSnapshot(
+            collection(db, "chats", otherChatId, "messages"),
+            async messagesSnapshot => {
+              if (initialSnapshot) {
+                initialSnapshot = false;
+                return;
+              }
+              if (document.visibilityState === "visible" && document.hasFocus()) return;
+
+              for (const messageChange of messagesSnapshot.docChanges()) {
+                if (messageChange.type !== "added") continue;
+                const message = { id: messageChange.doc.id, ...messageChange.doc.data() };
+                if (!message.uid || message.uid === user.uid) continue;
+                if (otherChatId === chatId) continue;
+                const created = message.createdAt?.toMillis?.() || 0;
+                if (created && Date.now() - created > 120000) continue;
+
+                try {
+                  const senderSnap = await getDoc(doc(db, "users", message.uid));
+                  const senderName = senderSnap.exists()
+                    ? (senderSnap.data().username || "Пользователь")
+                    : "Пользователь";
+                  const body = message.type === "image"
+                    ? "📷 Отправил(а) фотографию"
+                    : String(message.text || "Новое сообщение").slice(0, 180);
+                  const registration = await navigator.serviceWorker.ready;
+                  await registration.showNotification("@" + senderName + " · Chatly", {
+                    body,
+                    tag: "chatly-message-" + otherChatId,
+                    renotify: true,
+                    requireInteraction: true,
+                    data: {
+                      url: "./chat.html?uid=" + encodeURIComponent(message.uid),
+                      messageId: message.id,
+                      chatId: otherChatId
+                    }
+                  });
+                } catch (error) {
+                  console.warn("Chatly notification from another chat:", error);
+                }
+              }
+            },
+            error => console.warn("Chatly other-chat message listener:", error)
+          );
+          allChatMessageListeners.set(otherChatId, stop);
+        }
+      }, error => console.warn("Chatly all-chats notification listener:", error));
+    }
+
     async function showIncomingMessageNotification(data) {
       if (!currentUser || !targetUser || data.uid === currentUser.uid) return;
       if (!("Notification" in window) || Notification.permission !== "granted") return;
@@ -1433,6 +1517,7 @@
       resetCallUI();
 
       currentUser = user;
+      startAllChatMessageNotifications(user);
       targetUser = null;
       startPresence(user);
       if (presenceRefreshTimer) clearInterval(presenceRefreshTimer);
@@ -1545,6 +1630,7 @@
 
     window.addEventListener("pagehide", () => {
       markPresenceOffline();
+      stopAllChatMessageNotifications();
       stopChatListeners();
 
       if (stopOwnProfile) stopOwnProfile();
