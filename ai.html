@@ -24,7 +24,7 @@
     .suggestion{padding:14px 15px;text-align:left;border:1px solid var(--line);border-radius:16px;background:#1a2233bd;color:#e8ebff;cursor:pointer;min-height:68px}
     .suggestion:hover{border-color:#7889dc;background:#222d42}
     .suggestion b{display:block;font-size:13px;margin-bottom:5px}.suggestion span{font-size:12px;color:var(--muted);line-height:1.4}
-    .chat{display:none;flex:1;min-height:260px;width:min(760px,100%);margin:0 auto 18px}
+    .historybar{width:min(760px,100%);margin:0 auto 18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}\n    .historybar button{border:1px solid var(--line);border-radius:11px;padding:9px 12px;background:#202a3d;color:#e5eaff;font-size:12px;cursor:pointer}\n    .historybar button.primary{background:#596bd0;border-color:#7182e8}\n    .history-list{display:flex;gap:7px;overflow-x:auto;max-width:100%;padding:2px 0}\n    .history-list button{white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis}\n    .history-list button.selected{border-color:var(--accent);background:#303c5d}\n    .history-empty{color:var(--muted);font-size:12px;padding:8px 2px}\n    .chat{display:none;flex:1;min-height:260px;width:min(760px,100%);margin:0 auto 18px}
     .chat.active{display:flex;flex-direction:column;gap:15px}
     .message{max-width:85%;padding:13px 16px;border-radius:18px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
     .message.user{align-self:flex-end;background:#596bd0;color:white;border-bottom-right-radius:6px}
@@ -77,28 +77,108 @@
     const form=document.getElementById('composer');
     const input=document.getElementById('prompt');
     const send=document.getElementById('send');
+    const historyList=document.getElementById('historyList');
+    const newChatButton=document.getElementById('newChat');
+    const deleteChatButton=document.getElementById('deleteChat');
+    const STORAGE_KEY='chatly-ai-history-v1';
+    let conversations=loadConversations();
+    let activeId=null;
+
+    function loadConversations(){
+      try{
+        const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+        return Array.isArray(saved)?saved.filter(item=>item&&item.id&&Array.isArray(item.messages)):[];
+      }catch(error){return []}
+    }
+    function persist(){
+      try{localStorage.setItem(STORAGE_KEY,JSON.stringify(conversations))}
+      catch(error){console.warn('Не удалось сохранить историю Chatly AI',error)}
+      renderHistory();
+    }
+    function makeId(){return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8)}
+    function startNewChat(){
+      activeId=null;
+      chat.innerHTML='';
+      chat.classList.remove('active');
+      intro.style.display='';
+      input.value='';
+      send.disabled=true;
+      renderHistory();
+      input.focus();
+    }
+    function renderHistory(){
+      historyList.innerHTML='';
+      if(!conversations.length){
+        const empty=document.createElement('span');
+        empty.className='history-empty';
+        empty.textContent='История пока пуста';
+        historyList.appendChild(empty);
+        return;
+      }
+      conversations.slice().sort((a,b)=>b.updatedAt-a.updatedAt).forEach(item=>{
+        const button=document.createElement('button');
+        button.type='button';
+        button.textContent=item.title||'Новый чат';
+        button.title=item.title||'Новый чат';
+        if(item.id===activeId)button.classList.add('selected');
+        button.addEventListener('click',()=>openConversation(item.id));
+        historyList.appendChild(button);
+      });
+    }
+    function addBubble(role,text){
+      const bubble=document.createElement('div');
+      bubble.className='message '+(role==='user'?'user':'system');
+      bubble.textContent=text;
+      chat.appendChild(bubble);
+    }
+    function openConversation(id){
+      const item=conversations.find(entry=>entry.id===id);
+      if(!item)return;
+      activeId=id;
+      intro.style.display='none';
+      chat.classList.add('active');
+      chat.innerHTML='';
+      item.messages.forEach(message=>addBubble(message.role,message.text));
+      renderHistory();
+      chat.scrollIntoView({behavior:'smooth',block:'end'});
+    }
     function submitPrompt(value){
       const text=value.trim();
       if(!text)return;
+      let item=conversations.find(entry=>entry.id===activeId);
+      if(!item){
+        item={id:makeId(),title:text.slice(0,42)+(text.length>42?'…':''),messages:[],createdAt:Date.now(),updatedAt:Date.now()};
+        conversations.push(item);
+        activeId=item.id;
+      }
+      item.messages.push({role:'user',text});
+      const reply='Сообщение сохранено в истории. Подключение настоящей модели Ollama сделаем следующим этапом.';
+      item.messages.push({role:'system',text:reply});
+      item.updatedAt=Date.now();
       intro.style.display='none';
       chat.classList.add('active');
-      const bubble=document.createElement('div');
-      bubble.className='message user';
-      bubble.textContent=text;
-      chat.appendChild(bubble);
-      const note=document.createElement('div');
-      note.className='message system';
-      note.textContent='Сообщение принято в макете. Подключение настоящей модели Ollama или облачного ИИ сделаем следующим этапом.';
-      chat.appendChild(note);
+      chat.innerHTML='';
+      item.messages.forEach(message=>addBubble(message.role,message.text));
+      persist();
       input.value='';
+      send.disabled=true;
       input.focus();
       chat.scrollIntoView({behavior:'smooth',block:'end'});
     }
-    form.addEventListener('submit',e=>{e.preventDefault();submitPrompt(input.value)});
+    form.addEventListener('submit',event=>{event.preventDefault();submitPrompt(input.value)});
     document.querySelectorAll('[data-prompt]').forEach(button=>button.addEventListener('click',()=>submitPrompt(button.dataset.prompt)));
     input.addEventListener('input',()=>{send.disabled=!input.value.trim()});
+    input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();form.requestSubmit()}});
+    newChatButton.addEventListener('click',startNewChat);
+    deleteChatButton.addEventListener('click',()=>{
+      if(!activeId)return;
+      conversations=conversations.filter(item=>item.id!==activeId);
+      persist();
+      startNewChat();
+    });
     send.disabled=true;
-    input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
+    renderHistory();
+    if(conversations.length)openConversation(conversations.slice().sort((a,b)=>b.updatedAt-a.updatedAt)[0].id);
   </script>
 </body>
 </html>
