@@ -454,14 +454,13 @@
           }
           if (change.type !== "added" || allChatMessageListeners.has(otherChatId)) continue;
 
+          const listenerStartedAt = Date.now();
           let initialSnapshot = true;
           const stop = onSnapshot(
             collection(db, "chats", otherChatId, "messages"),
             async messagesSnapshot => {
-              if (initialSnapshot) {
-                initialSnapshot = false;
-                return;
-              }
+              const isInitialSnapshot = initialSnapshot;
+              initialSnapshot = false;
               if (document.visibilityState === "visible" && document.hasFocus()) return;
 
               for (const messageChange of messagesSnapshot.docChanges()) {
@@ -470,7 +469,9 @@
                 if (!message.uid || message.uid === user.uid) continue;
                 if (otherChatId === chatId) continue;
                 const created = message.createdAt?.toMillis?.() || 0;
-                if (created && Date.now() - created > 120000) continue;
+                if (!created) continue;
+                if (isInitialSnapshot && created < listenerStartedAt - 5000) continue;
+                if (Date.now() - created > 120000) continue;
 
                 try {
                   const senderSnap = await getDoc(doc(db, "users", message.uid));
