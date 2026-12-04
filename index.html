@@ -476,10 +476,12 @@ function startIncomingMessageNotifications(user){
       }
       if(change.type!=="added"||chatlyMessageListeners.has(chatId))continue;
 
+      const listenerStartedAt=Date.now();
       let firstMessagesSnapshot=true;
       const messagesQuery=query(collection(db,"chats",chatId,"messages"));
       const stop=onSnapshot(messagesQuery,async messagesSnapshot=>{
-        if(firstMessagesSnapshot){firstMessagesSnapshot=false;return;}
+        const isInitialSnapshot=firstMessagesSnapshot;
+        firstMessagesSnapshot=false;
         if(!("Notification" in window)||Notification.permission!=="granted")return;
         if(document.visibilityState==="visible"&&document.hasFocus())return;
 
@@ -488,7 +490,9 @@ function startIncomingMessageNotifications(user){
           const message={id:messageChange.doc.id,...messageChange.doc.data()};
           if(!message.uid||message.uid===user.uid)continue;
           const created=message.createdAt?.toMillis?.()||0;
-          if(created&&Date.now()-created>120000)continue;
+          if(!created)continue;
+          if(isInitialSnapshot&&created<listenerStartedAt-5000)continue;
+          if(Date.now()-created>120000)continue;
 
           try{
             const senderSnap=await getDoc(doc(db,"users",message.uid));
