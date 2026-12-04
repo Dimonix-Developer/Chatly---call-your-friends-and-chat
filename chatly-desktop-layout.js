@@ -34,6 +34,7 @@
         const brand=document.createElement("div");brand.className="chatly-sidebar-brand";brand.textContent="Chatly 2027";nav.appendChild(brand);
         const caption=document.createElement("div");caption.className="chatly-sidebar-caption";caption.textContent="Меню";nav.appendChild(caption);
         destinations.forEach((item,i)=>{addButton(nav,item,false);if(i===0)nav.lastElementChild.classList.add("is-active");});
+        const ai=document.createElement("button");ai.type="button";ai.className="chatly-sidebar-link chatly-ai-sidebar-link";ai.innerHTML='<span class="chatly-sidebar-icon" aria-hidden="true">✦</span><span class="chatly-nav-label">Chatly AI <span class="chatly-ai-beta">BETA</span></span>';ai.addEventListener("click",()=>{location.href="./ai.html";});nav.appendChild(ai);
         document.body.insertBefore(nav,document.querySelector("main"));
       }else{
         const nav=document.createElement("nav");nav.id=mobileId;nav.setAttribute("aria-label","Основная навигация");
