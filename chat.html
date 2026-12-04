@@ -170,12 +170,9 @@
       where
     } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
-    import {
-      getStorage,
-      ref,
-      uploadBytes,
-      getDownloadURL
-    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-storage.js";
+    // Фотографии загружаются напрямую в Cloudinary; Firebase Storage не используется.
+    const CLOUDINARY_CLOUD_NAME = "how79nbz";
+    const CLOUDINARY_UPLOAD_PRESET = "ml_default";
 
     const firebaseConfig = {
       apiKey: "AIzaSyD3Er2iVYH6G5vj3YdF6Cj34EJXIXyEiiU",
@@ -201,7 +198,7 @@
       renderGlobalMaintenance();
     }, error => console.error("Maintenance status:",error));
 
-    const storage = getStorage(app);
+    // Хранилище изображений: Cloudinary (unsigned upload preset).
 
     const $ = id => document.getElementById(id);
 
@@ -911,25 +908,36 @@
         const imagePath =
           `chats/${chatId}/${currentUser.uid}/${fileName}`;
 
-        const imageRef = ref(storage, imagePath);
+        const uploadData = new FormData();
+        uploadData.append("file", file);
+        uploadData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+        uploadData.append("folder", "chatly/" + chatId + "/" + currentUser.uid);
 
-        await uploadBytes(imageRef, file, {
-          contentType: file.type
-        });
+        const uploadResponse = await fetch(
+          "https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD_NAME + "/image/upload",
+          { method: "POST", body: uploadData }
+        );
+        const uploadResult = await uploadResponse.json().catch(() => ({}));
+
+        if (!uploadResponse.ok || !uploadResult.secure_url) {
+          console.error("Cloudinary upload failed:", uploadResult);
+          throw new Error(uploadResult.error?.message || "Cloudinary не принял фотографию. Проверьте Upload Preset.");
+        }
 
         if (accessBlocked) {
           notice("Аккаунт заблокирован. Фотография не отправлена.", true);
           return;
         }
 
-        const imageUrl = await getDownloadURL(imageRef);
+        const imageUrl = uploadResult.secure_url;
+        const cloudinaryPublicId = uploadResult.public_id || imagePath;
 
         const imageOptions = getMessageOptions();
 
         await addDoc(collection(db, "chats", chatId, "messages"), {
           type: "image",
           imageUrl,
-          imagePath,
+          imagePath: cloudinaryPublicId,
           uid: currentUser.uid,
           effect: imageOptions.effect,
           expiresAt: imageOptions.expiresAt || null,
