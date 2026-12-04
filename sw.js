@@ -29,24 +29,20 @@ self.addEventListener("notificationclick", event => {
       new URL(client.url).pathname.startsWith(new URL(self.registration.scope).pathname)
     );
 
-    if (appWindow) {
+    if (appWindow && typeof appWindow.navigate === "function") {
       try {
-        if (typeof appWindow.navigate === "function") {
-          await appWindow.navigate(target.href);
-          await appWindow.focus();
+        const navigatedWindow = await appWindow.navigate(target.href);
+        if (navigatedWindow) {
+          await navigatedWindow.focus();
           return;
         }
       } catch (error) {
-        // Если навигация существующего окна недоступна, попробуем открыть адрес отдельно.
+        // Если существующее окно не удалось перенаправить, открываем чат отдельно.
       }
-      appWindow.postMessage({
-        type: "CHATLY_NOTIFICATION_CLICK",
-        url: target.href
-      });
-      await appWindow.focus();
-      return;
     }
 
+    // Надёжный fallback: не оставляем пользователя на главной странице,
+    // если переход через WindowClient.navigate не удался.
     await self.clients.openWindow(target.href);
   })());
 });
