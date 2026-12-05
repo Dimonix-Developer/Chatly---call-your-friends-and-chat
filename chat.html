@@ -663,7 +663,7 @@
         const mediaUrl = typeof data.mediaUrl === "string" ? data.mediaUrl : "";
         const safeMedia = /^https:\/\/res\.cloudinary\.com\/how79nbz\/(image|video)\/upload\//.test(mediaUrl);
         if (safeMedia && data.mediaType === "video") { const video=document.createElement("video"); video.src=mediaUrl; video.controls=true; video.playsInline=true; video.preload="metadata"; video.className="shared-post-media"; card.appendChild(video); }
-        else if (safeMedia && data.mediaType === "image") { const image=document.createElement("img"); image.src=mediaUrl; image.alt="Фото из Chaterr"; image.loading="lazy"; image.className="shared-post-media"; card.appendChild(image); }
+        else if (safeMedia && data.mediaType === "image") { const image=document.createElement("img"); image.src=mediaUrl; image.alt="Фото из Chaterr"; image.loading="lazy"; image.className="shared-post-media"; image.style.cursor="zoom-in"; image.addEventListener("click",()=>openImageViewer(mediaUrl)); card.appendChild(image); }
         if(data.caption){const caption=document.createElement("div");caption.className="message-text shared-post-caption";caption.textContent=data.caption;card.appendChild(caption);}
         const link=document.createElement("a");const fallback="https://dimonix-developer.github.io/Chaterr/?post="+encodeURIComponent(data.postId||"");link.href=typeof data.postUrl==="string"&&data.postUrl.startsWith("https://dimonix-developer.github.io/Chaterr/")?data.postUrl:fallback;link.target="_blank";link.rel="noopener noreferrer";link.className="shared-post-open";link.textContent="Открыть публикацию в Chaterr ↗";card.appendChild(link);wrap.appendChild(card);
       } else if (data.type === "image") {
