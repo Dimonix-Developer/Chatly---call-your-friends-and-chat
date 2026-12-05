@@ -94,6 +94,7 @@
   <header>
     <button id="back" type="button">←</button>
     <img id="chatUserAvatar" alt="Аватар собеседника" style="width:42px;height:42px;border-radius:50%;object-fit:cover;background:#252d40;display:none">
+    <span id="chatUserAvatarPlaceholder" aria-label="Аватар собеседника" title="Аватар собеседника" style="width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:#252d40;color:#cbd5e1;font-size:20px">👤</span>
     <div style="flex:1;min-width:0">
       <div id="username">Загрузка чата…</div>
       <div id="presenceStatus" class="presence-chat-status">Проверяем статус…</div>
@@ -1676,9 +1677,17 @@
 
         targetUser = targetSnapshot.data();
         const chatAvatar = $("chatUserAvatar");
+        const chatAvatarPlaceholder = $("chatUserAvatarPlaceholder");
         if (chatAvatar && targetUser.photoURL) {
           chatAvatar.src = targetUser.photoURL;
           chatAvatar.style.display = "block";
+          if (chatAvatarPlaceholder) chatAvatarPlaceholder.style.display = "none";
+        } else {
+          if (chatAvatar) {
+            chatAvatar.removeAttribute("src");
+            chatAvatar.style.display = "none";
+          }
+          if (chatAvatarPlaceholder) chatAvatarPlaceholder.style.display = "grid";
         }
 
         usernameEl.textContent =
@@ -1848,20 +1857,12 @@
     }
   }
 
-  #winterChatToggle {
-    flex-shrink: 0;
-    padding: 10px;
-    border-radius: 16px;
-    background: #30384e;
-    color: #e4edff;
-    font-size: 12px;
+  #chatUserAvatarPlaceholder {
+    width:42px;height:42px;border-radius:50%;
+    display:grid;place-items:center;flex-shrink:0;
+    background:#252d40;color:#cbd5e1;font-size:20px;
+    border:1px solid #ffffff18;
   }
-
-  body.winter-theme #winterChatToggle {
-    background: linear-gradient(135deg, #52658f, #51447f);
-    box-shadow: 0 0 14px #9ebeff44;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     body.winter-theme *,
     body.winter-theme *::before,
@@ -1874,41 +1875,22 @@
 
 <script>
 (() => {
+  // Зимняя тема в чате только читает настройку главного экрана.
   const STORAGE_KEY = "chatly_winter_theme";
-  const header = document.querySelector("header");
-
-  if (!header || document.getElementById("winterChatToggle")) return;
-
-  const toggle = document.createElement("button");
-  toggle.id = "winterChatToggle";
-  toggle.type = "button";
-
-  const backButton = document.getElementById("back");
-  backButton.insertAdjacentElement("afterend", toggle);
-
   let enabled = localStorage.getItem(STORAGE_KEY) === "on";
+  let snowTimer = null;
 
-  function updateTheme() {
+  function applyTheme(value) {
+    enabled = value;
     document.body.classList.toggle("winter-theme", enabled);
-    toggle.textContent = enabled ? "❄️ Вкл." : "❄️ Выкл.";
-    toggle.setAttribute("aria-pressed", String(enabled));
-
     if (!enabled) {
       document.querySelectorAll(".winter-flake").forEach(flake => flake.remove());
     }
+    updateSnow();
   }
-
-  toggle.addEventListener("click", () => {
-    enabled = !enabled;
-    localStorage.setItem(STORAGE_KEY, enabled ? "on" : "off");
-    updateTheme();
-  });
-
-  let snowTimer = null;
 
   function createSnowflake() {
     if (!enabled || document.querySelectorAll(".winter-flake").length > 28) return;
-
     const flake = document.createElement("span");
     flake.className = "winter-flake";
     flake.textContent = Math.random() > .5 ? "❄" : "❅";
@@ -1916,26 +1898,26 @@
     flake.style.fontSize = (10 + Math.random() * 13) + "px";
     flake.style.opacity = .35 + Math.random() * .6;
     flake.style.animationDuration = (5 + Math.random() * 6) + "s";
-
     document.body.appendChild(flake);
-
     flake.addEventListener("animationend", () => flake.remove());
   }
 
   function updateSnow() {
-    if (enabled && !snowTimer) {
-      createSnowflake();
-      snowTimer = setInterval(createSnowflake, 500);
-    } else if (!enabled && snowTimer) {
+    if (snowTimer) {
       clearInterval(snowTimer);
       snowTimer = null;
     }
+    if (enabled && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      createSnowflake();
+      snowTimer = setInterval(createSnowflake, 500);
+    }
   }
 
-  updateTheme();
-  updateSnow();
+  window.addEventListener("storage", event => {
+    if (event.key === STORAGE_KEY) applyTheme(event.newValue === "on");
+  });
 
-  toggle.addEventListener("click", updateSnow);
+  applyTheme(enabled);
 })();
 </script>
 
