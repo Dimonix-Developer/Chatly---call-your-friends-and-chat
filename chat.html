@@ -25,6 +25,7 @@
     .sender{font-size:12px;font-weight:bold;opacity:.8;margin-bottom:6px}
     .message-text{white-space:pre-wrap;line-height:1.4}
     .message img{display:block;max-width:100%;width:auto;max-height:360px;object-fit:contain;border-radius:10px;cursor:zoom-in}
+    .shared-post-card{width:min(100%,420px);overflow:hidden;border:1px solid #ffffff24;border-radius:15px;background:#11141b;margin-top:5px}.shared-post-heading{padding:10px 12px;font-weight:750;font-size:13px}.shared-post-media{display:block;width:100%;max-height:420px;object-fit:contain;background:#000}.shared-post-caption{padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.shared-post-open{display:block;padding:11px 12px;color:#d5c6ff;text-decoration:none;font-weight:750;border-top:1px solid #ffffff1a}
     #imageViewer{position:fixed;inset:0;z-index:1000000;display:none;align-items:center;justify-content:center;padding:56px 12px 20px;background:rgba(0,0,0,.94)}
     #imageViewer.open{display:flex}
     #imageViewer img{display:block;max-width:96vw;max-height:88dvh;width:auto;height:auto;object-fit:contain;border-radius:8px}
@@ -652,27 +653,18 @@
 
       wrap.appendChild(sender);
 
-      if (data.type === "image") {
-        const img = document.createElement("img");
-
-        img.src = data.imageUrl;
-        img.alt = "Фотография";
-        img.loading = "lazy";
-        img.addEventListener("click", () => openImageViewer(data.imageUrl));
-
-        img.addEventListener("error", () => {
-          img.alt = "Не удалось загрузить фотографию";
-        });
-
-        wrap.appendChild(img);
-      } else {
-        const text = document.createElement("div");
-
-        text.className = "message-text";
-        text.textContent = data.text || "";
-
-        wrap.appendChild(text);
-      }
+      if (data.type === "sharedPost") {
+        const card = document.createElement("div"); card.className = "shared-post-card";
+        const heading = document.createElement("div"); heading.className = "shared-post-heading"; heading.textContent = "🎬 Публикация из Chaterr"; card.appendChild(heading);
+        const mediaUrl = typeof data.mediaUrl === "string" ? data.mediaUrl : "";
+        const safeMedia = /^https:\/\/res\.cloudinary\.com\/how79nbz\/(image|video)\/upload\//.test(mediaUrl);
+        if (safeMedia && data.mediaType === "video") { const video=document.createElement("video"); video.src=mediaUrl; video.controls=true; video.playsInline=true; video.preload="metadata"; video.className="shared-post-media"; card.appendChild(video); }
+        else if (safeMedia && data.mediaType === "image") { const image=document.createElement("img"); image.src=mediaUrl; image.alt="Фото из Chaterr"; image.loading="lazy"; image.className="shared-post-media"; card.appendChild(image); }
+        if(data.caption){const caption=document.createElement("div");caption.className="message-text shared-post-caption";caption.textContent=data.caption;card.appendChild(caption);}
+        const link=document.createElement("a");const fallback="https://dimonix-developer.github.io/Chaterr/?post="+encodeURIComponent(data.postId||"");link.href=typeof data.postUrl==="string"&&data.postUrl.startsWith("https://dimonix-developer.github.io/Chaterr/")?data.postUrl:fallback;link.target="_blank";link.rel="noopener noreferrer";link.className="shared-post-open";link.textContent="Открыть публикацию в Chaterr ↗";card.appendChild(link);wrap.appendChild(card);
+      } else if (data.type === "image") {
+        const img=document.createElement("img");img.src=data.imageUrl;img.alt="Фотография";img.loading="lazy";img.addEventListener("click",()=>openImageViewer(data.imageUrl));img.addEventListener("error",()=>{img.alt="Не удалось загрузить фотографию";});wrap.appendChild(img);
+      } else { const text=document.createElement("div");text.className="message-text";text.textContent=data.text||"";wrap.appendChild(text); }
 
       const time = document.createElement("div");
 
