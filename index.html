@@ -694,7 +694,23 @@ document.addEventListener("visibilitychange",()=>{
 window.addEventListener("pagehide",()=>markPresenceOffline());
 function addUserRow(container,username,uid,subtitle,profile={},unreadCount=0){
   const row=document.createElement("div");row.className="entry";
+  row.style.alignItems="center";
+  const avatarWrap=document.createElement("div");
+  avatarWrap.style.cssText="width:48px;height:48px;flex:0 0 48px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#252d40;color:#cbd5e1;font-size:22px;border:1px solid #ffffff18";
+  const avatar=document.createElement("img");
+  avatar.alt="Аватар @"+(username||"пользователь");
+  avatar.style.cssText="width:100%;height:100%;object-fit:cover;display:none";
+  const avatarFallback=document.createElement("span");
+  avatarFallback.textContent="👤";
+  if(profile&&typeof profile.photoURL==="string"&&profile.photoURL){
+    avatar.src=profile.photoURL;
+    avatar.style.display="block";
+    avatarFallback.style.display="none";
+    avatar.onerror=()=>{avatar.style.display="none";avatarFallback.style.display="grid";};
+  }
+  avatarWrap.append(avatar,avatarFallback);
   const info=document.createElement("div");info.className="entryInfo";
+  info.style.cssText="flex:1;min-width:0";
   const title=document.createElement("div");title.style.display="flex";title.style.alignItems="center";title.style.gap="8px";title.style.flexWrap="wrap";
   const name=document.createElement("strong");name.append(document.createTextNode("@"+username));addBadges(name,profile);
   title.append(name);
@@ -713,7 +729,7 @@ function addUserRow(container,username,uid,subtitle,profile={},unreadCount=0){
   const detail=document.createElement("div");detail.className="muted";detail.textContent=subtitle;
   const button=document.createElement("button");button.textContent="Написать";
   button.addEventListener("click",()=>{if(auth.currentUser&&uid)location.href="chat.html?uid="+encodeURIComponent(uid);});
-  info.append(title,detail);row.append(info,button);container.append(row);
+  info.append(title,detail);row.append(avatarWrap,info,button);container.append(row);
 }
 let recentCloudItems=[];
 let recentCloudLoaded=false;
