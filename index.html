@@ -618,7 +618,7 @@ $("avatarFileInput")?.addEventListener("change",async event=>{
     const photo=canvas.toDataURL("image/jpeg",0.72);
     await setDoc(doc(db,"users",user.uid),{photoURL:photo},{merge:true});
     renderMyAvatar(photo);if(status)status.textContent="Аватарка сохранена!";
-  }catch(error){console.error("Avatar upload:",error);if(status)status.textContent="Не удалось сохранить аватарку. Проверь доступ к профилю в Firebase."; }
+  }catch(error){console.error("Avatar save failed:",error);if(status){const code=error?.code||"unknown";const detail=String(error?.message||"").replace(/\s+/g," ").slice(0,160);status.textContent="Ошибка аватарки ("+code+"). "+(detail||"Проверь правила доступа Firebase.");}}
   event.target.value="";
 });
 function lastSeenMillis(value){
