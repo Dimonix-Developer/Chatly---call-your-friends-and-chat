@@ -24,7 +24,7 @@
     .message.mine{background:#6548d9;align-self:flex-end}
     .sender{font-size:12px;font-weight:bold;opacity:.8;margin-bottom:6px}
     .message-text{white-space:pre-wrap;line-height:1.4}
-    .message img{display:block;max-width:100%;width:auto;max-height:360px;object-fit:contain;border-radius:10px;cursor:zoom-in}
+    .message img{display:block;max-width:100%;width:auto;max-height:360px;object-fit:contain;border-radius:10px;cursor:zoom-in}.chat-video-message{display:block;max-width:min(100%,520px);width:100%;max-height:70dvh;border-radius:12px;background:#000}
     .shared-post-card{width:min(100%,420px);overflow:hidden;border:1px solid #ffffff24;border-radius:15px;background:#11141b;margin-top:5px}.shared-post-heading{padding:10px 12px;font-weight:750;font-size:13px}.shared-post-media{display:block;width:100%;max-height:420px;object-fit:contain;background:#000}.shared-post-caption{padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.shared-post-open{display:block;padding:11px 12px;color:#d5c6ff;text-decoration:none;font-weight:750;border-top:1px solid #ffffff1a}
     #imageViewer{position:fixed;inset:0;z-index:1000000;display:none;align-items:center;justify-content:center;padding:56px 12px 20px;background:rgba(0,0,0,.94)}
     #imageViewer.open{display:flex}
@@ -123,6 +123,7 @@
   <section id="composer">
     <div class="tools">
       <button id="gallery" type="button">🖼️ Галерея</button>
+      <button id="videoGallery" type="button">🎬 Видео с телефона</button>
       <button id="camera" type="button">📷 Камера</button>
     </div>
 
@@ -162,6 +163,7 @@
     </div>
 
     <input id="galleryInput" type="file" accept="image/*">
+    <input id="videoGalleryInput" type="file" accept="video/*" capture="environment">
     <input id="cameraInput" type="file" accept="image/*">
 
     <form id="messageForm" class="write-row">
@@ -247,6 +249,8 @@
     const galleryBtn = $("gallery");
     const cameraBtn = $("camera");
     const galleryInput = $("galleryInput");
+    const videoGalleryBtn = $("videoGallery");
+    const videoGalleryInput = $("videoGalleryInput");
     const cameraInput = $("cameraInput");
 
     const callButton = $("callButton");
@@ -663,7 +667,9 @@
         if(data.caption){const caption=document.createElement("div");caption.className="message-text shared-post-caption";caption.textContent=data.caption;card.appendChild(caption);}
         const link=document.createElement("a");const fallback="https://dimonix-developer.github.io/Chaterr/?post="+encodeURIComponent(data.postId||"");link.href=typeof data.postUrl==="string"&&data.postUrl.startsWith("https://dimonix-developer.github.io/Chaterr/")?data.postUrl:fallback;link.target="_blank";link.rel="noopener noreferrer";link.className="shared-post-open";link.textContent="Открыть публикацию в Chaterr ↗";card.appendChild(link);wrap.appendChild(card);
       } else if (data.type === "image") {
-        const img=document.createElement("img");img.src=data.imageUrl;img.alt="Фотография";img.loading="lazy";img.addEventListener("click",()=>openImageViewer(data.imageUrl));img.addEventListener("error",()=>{img.alt="Не удалось загрузить фотографию";});wrap.appendChild(img);
+        const mediaUrl=typeof data.imageUrl==="string"?data.imageUrl:"";
+        if (/^https:\/\/res\.cloudinary\.com\/how79nbz\/video\/upload\//.test(mediaUrl)) { const video=document.createElement("video");video.src=mediaUrl;video.controls=true;video.playsInline=true;video.preload="metadata";video.className="chat-video-message";wrap.appendChild(video); }
+        else { const img=document.createElement("img");img.src=mediaUrl;img.alt="Фотография";img.loading="lazy";img.addEventListener("click",()=>openImageViewer(mediaUrl));img.addEventListener("error",()=>{img.alt="Не удалось загрузить фотографию";});wrap.appendChild(img); }
       } else { const text=document.createElement("div");text.className="message-text";text.textContent=data.text||"";wrap.appendChild(text); }
 
       const time = document.createElement("div");
@@ -685,6 +691,7 @@
       sendBtn.disabled = !enabled || messagesBlocked;
 
       galleryBtn.disabled = !enabled || mediaBlocked;
+      videoGalleryBtn.disabled = !enabled || mediaBlocked;
       cameraBtn.disabled = !enabled || mediaBlocked;
 
       messageEffectEl.disabled = !enabled || messagesBlocked;
@@ -692,6 +699,7 @@
       chatThemeEl.disabled = !enabled || messagesBlocked;
 
       galleryInput.disabled = !enabled || mediaBlocked;
+      videoGalleryInput.disabled = !enabled || mediaBlocked;
       cameraInput.disabled = !enabled || mediaBlocked;
       callButton.disabled = !enabled || callsBlocked || !!activeCallId;
 
@@ -1042,11 +1050,33 @@
       }
     }
 
+    async function sendVideo(file) {
+      if(accessBlocked||ownBanned||targetBanned||ownBlockedFeatures.includes("media")){notice("Отправка медиа заблокирована администратором.",true);return;}
+      if(!file||!chatId||busy)return;
+      if(!file.type.startsWith("video/")){notice("Выберите видео из галереи телефона.");videoGalleryInput.value="";return;}
+      if(file.size>50*1024*1024){notice("Видео должно быть не больше 50 МБ.");videoGalleryInput.value="";return;}
+      busy=true;galleryBtn.disabled=true;videoGalleryBtn.disabled=true;cameraBtn.disabled=true;sendBtn.disabled=true;notice("Загружаем видео…");
+      try{
+        const uploadData=new FormData();uploadData.append("file",file);uploadData.append("upload_preset",CLOUDINARY_UPLOAD_PRESET);uploadData.append("folder","chatly/"+chatId+"/"+currentUser.uid);
+        const response=await fetch("https://api.cloudinary.com/v1_1/"+CLOUDINARY_CLOUD_NAME+"/video/upload",{method:"POST",body:uploadData});
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok||!result.secure_url)throw new Error(result.error?.message||"Cloudinary не загрузил видео.");
+        if(accessBlocked){notice("Аккаунт заблокирован. Видео не отправлено.",true);return;}
+        const options=getMessageOptions();
+        // type:image + imageUrl/imagePath keeps compatibility with current strict Firestore rules.
+        await addDoc(collection(db,"chats",chatId,"messages"),{type:"image",imageUrl:result.secure_url,imagePath:result.public_id||"",uid:currentUser.uid,effect:options.effect,expiresAt:options.expiresAt||null,createdAt:serverTimestamp()});
+        try{await updateDoc(doc(db,"chats",chatId),{lastMessage:"🎬 Видео",lastSenderUid:currentUser.uid,lastMessageAt:serverTimestamp()})}catch(e){console.warn("Video sent; chat preview update failed",e)}
+        notice("Видео отправлено.");
+      }catch(error){explainError(error)}finally{busy=false;setComposerEnabled(!accessBlocked);videoGalleryInput.value="";}
+    }
+
     $("messageForm").addEventListener("submit", sendText);
 
     galleryBtn.addEventListener("click", () => {
       if (!accessBlocked) galleryInput.click();
     });
+    videoGalleryBtn.addEventListener("click",()=>{if(!accessBlocked)videoGalleryInput.click();});
+    videoGalleryInput.addEventListener("change",()=>sendVideo(videoGalleryInput.files?.[0]));
 
     cameraBtn.addEventListener("click", () => {
       if (!accessBlocked) cameraInput.click();
