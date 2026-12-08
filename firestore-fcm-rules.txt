@@ -1,0 +1,13 @@
+// Add this nested match inside the existing match /users/{userId} structure
+// (or as a separate match /users/{userId}/fcmTokens/{tokenId} at the same level).
+// Do not replace the rest of your existing Firestore rules.
+match /users/{userId}/fcmTokens/{tokenId} {
+  allow read, delete: if request.auth != null && request.auth.uid == userId;
+  allow create, update: if request.auth != null
+    && request.auth.uid == userId
+    && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+    && request.resource.data.token is string
+    && request.resource.data.token.size() > 20
+    && request.resource.data.platform == 'android'
+    && tokenId == request.resource.data.token;
+}
