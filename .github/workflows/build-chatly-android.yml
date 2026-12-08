@@ -6,6 +6,7 @@ on:
     paths:
       - "android-app/**"
       - ".github/workflows/build-chatly-android.yml"
+      - ".github/workflows/build-chatly-windows.yml"
 
 jobs:
   build:
