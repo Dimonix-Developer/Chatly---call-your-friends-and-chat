@@ -57,12 +57,7 @@ public class CallActivity extends Activity {
         mediaType=getIntent().getStringExtra("mediaType");
         if(mediaType==null)mediaType="audio";
         outgoing=getIntent().getBooleanExtra("outgoing",true);
-        FirebaseOptions opts=new FirebaseOptions.Builder()
-            .setApiKey("AIzaSyD3Er2iVYH6G5vj3YdF6Cj34EJXIXyEiiU")
-            .setApplicationId("1:1080401916394:web:a7fb0c1c5807d0744c8293")
-            .setProjectId("chatly-19613")
-            .setStorageBucket("chatly-19613.firebasestorage.app").build();
-        if(FirebaseApp.getApps(this).isEmpty())FirebaseApp.initializeApp(this,opts);
+        if(FirebaseApp.getApps(this).isEmpty())FirebaseApp.initializeApp(this);
         auth=FirebaseAuth.getInstance(); db=FirebaseFirestore.getInstance();
         buildUi();
         if(auth.getCurrentUser()==null){finish();return;}
