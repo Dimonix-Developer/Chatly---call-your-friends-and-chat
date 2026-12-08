@@ -230,7 +230,7 @@ public class MainActivity extends Activity {
             List<DocumentSnapshot> messages=new ArrayList<>(snap.getDocuments());
             messages.sort((a,b)->{Timestamp ta=a.getTimestamp("createdAt"),tb=b.getTimestamp("createdAt");long x=ta==null?0:ta.toDate().getTime(),y=tb==null?0:tb.toDate().getTime();return Long.compare(x,y);});
             for(DocumentSnapshot m:messages){
-                String message=m.getString("text");if(message==null)continue;
+                String message=m.getString("text");if(message==null){String mediaUrl=m.getString("imageUrl");if(mediaUrl!=null&&!mediaUrl.isEmpty()){boolean videoMedia=mediaUrl.contains("/video/upload/");TextView media=text(videoMedia?"🎬 Видео · открыть":"📷 Фото · открыть",14,Color.WHITE,true);pad(media,14,12,14,12);media.setBackground(shape(mine?0xff6130c9:panel,18));media.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(mediaUrl)));}catch(Exception e){toast("Не удалось открыть файл");}});LinearLayout mediaLine=row();mediaLine.setGravity(mine?Gravity.RIGHT:Gravity.LEFT);mediaLine.addView(media,new LinearLayout.LayoutParams(-2,-2));LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(-1,-2);mlp.bottomMargin=dp(8);body.addView(mediaLine,mlp);}continue;}
                 boolean mine=auth.getUid().equals(m.getString("uid"));
                 TextView bubble=text(message,15,Color.WHITE,false);pad(bubble,14,10,14,10);bubble.setBackground(shape(mine?0xff6130c9:panel,18));
                 LinearLayout line=row();line.setGravity(mine?Gravity.RIGHT:Gravity.LEFT);line.addView(bubble,new LinearLayout.LayoutParams(-2,-2));
