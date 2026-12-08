@@ -1,0 +1,84 @@
+/* Chatly Liquid Glass — optional visual theme for mobile and desktop. */
+body.chatly-liquid-glass {
+  --cg-border: rgba(255,255,255,.19);
+  --cg-surface: rgba(255,255,255,.075);
+  --cg-surface-strong: rgba(255,255,255,.13);
+}
+body.chatly-liquid-glass > header {
+  background: rgba(19,22,32,.58) !important;
+  border-bottom: 1px solid var(--cg-border) !important;
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+}
+body.chatly-liquid-glass > main .panel,
+body.chatly-liquid-glass > main [class*="panel"],
+body.chatly-liquid-glass > main .card {
+  background: rgba(28,32,46,.58) !important;
+  border: 1px solid var(--cg-border) !important;
+  box-shadow: 0 12px 38px rgba(0,0,0,.17), inset 0 1px 0 rgba(255,255,255,.09);
+  backdrop-filter: blur(24px) saturate(155%);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+}
+@media (max-width: 899px) {
+  body.chatly-liquid-glass { padding-bottom: calc(86px + env(safe-area-inset-bottom,0px)) !important; }
+  body.chatly-liquid-glass #chatly-mobile-nav {
+    position: fixed !important; left: 12px !important; right: 12px !important;
+    bottom: max(10px, env(safe-area-inset-bottom,0px)) !important;
+    z-index: 9999 !important; display: flex !important; align-items: center !important;
+    justify-content: space-around !important; gap: 5px !important;
+    padding: 8px !important; border: 1px solid rgba(255,255,255,.22) !important;
+    border-radius: 25px !important;
+    background: rgba(31,34,47,.60) !important;
+    box-shadow: 0 12px 36px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.16) !important;
+    backdrop-filter: blur(30px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(30px) saturate(180%) !important;
+  }
+  body.chatly-liquid-glass #chatly-mobile-nav button,
+  body.chatly-liquid-glass #chatly-mobile-nav .chatly-mobile-nav-button {
+    flex: 1 1 0 !important; width: auto !important; min-width: 0 !important;
+    min-height: 53px !important; margin: 0 !important; padding: 5px 2px !important;
+    display: flex !important; flex-direction: column !important;
+    align-items: center !important; justify-content: center !important; gap: 3px !important;
+    border: 1px solid transparent !important; border-radius: 18px !important;
+    background: transparent !important; background-image: none !important;
+    color: rgba(245,247,255,.78) !important; box-shadow: none !important;
+    transform: none;
+  }
+  body.chatly-liquid-glass #chatly-mobile-nav button.active,
+  body.chatly-liquid-glass #chatly-mobile-nav button.is-active {
+    background: rgba(255,255,255,.19) !important;
+    border-color: rgba(255,255,255,.23) !important;
+    color: #fff !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.20), 0 3px 12px rgba(0,0,0,.12) !important;
+  }
+  body.chatly-liquid-glass #chatly-mobile-nav .chatly-sidebar-icon,
+  body.chatly-liquid-glass #chatly-mobile-nav .nav-icon { font-size: 21px !important; }
+  body.chatly-liquid-glass #chatly-mobile-nav .chatly-nav-label,
+  body.chatly-liquid-glass #chatly-mobile-nav .nav-label { font-size: 10px !important; white-space: nowrap; }
+}
+@media (min-width: 900px) {
+  body.chatly-liquid-glass #chatlyDesktopSidebar {
+    background: rgba(22,25,37,.62) !important;
+    border: 1px solid var(--cg-border) !important; border-radius: 24px !important;
+    margin: 14px 0 14px 14px !important; width: 232px !important;
+    box-shadow: 0 14px 40px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.10);
+    backdrop-filter: blur(28px) saturate(170%);
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+  }
+  body.chatly-liquid-glass .chatly-sidebar-link {
+    border-radius: 16px !important; transition: background .2s ease, transform .2s ease;
+  }
+  body.chatly-liquid-glass .chatly-sidebar-link.is-active,
+  body.chatly-liquid-glass .chatly-sidebar-link:hover {
+    background: rgba(255,255,255,.15) !important;
+    border-color: rgba(255,255,255,.20) !important;
+  }
+}
+#chatlyLiquidGlassControl { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#chatlyLiquidGlassControl button { width:auto !important; min-width:145px; margin:0 !important; }
+#chatlyWindowsInstallControl { display:none; }
+#chatlyWindowsInstallControl button { width:100%; }
+@media (prefers-reduced-motion: reduce) {
+  body.chatly-liquid-glass #chatly-mobile-nav button,
+  body.chatly-liquid-glass .chatly-sidebar-link { transition:none !important; }
+}
