@@ -304,7 +304,12 @@ public class CallActivity extends Activity {
         intent.putExtra("remoteName",remoteName);
         intent.putExtra("mediaType",mediaType);
         intent.putExtra("outgoing",outgoing);
-        if(android.os.Build.VERSION.SDK_INT>=26)startForegroundService(intent);else startService(intent);
+        try {
+            if(android.os.Build.VERSION.SDK_INT>=26) startForegroundService(intent);
+            else startService(intent);
+        } catch (RuntimeException serviceError) {
+            android.util.Log.w("ChatlyCall", "Could not start call notification service; keeping the call active", serviceError);
+        }
     }
     private void stopOngoingCallService(){
         try{stopService(new Intent(this,CallOngoingService.class));}catch(Exception ignored){}
