@@ -247,13 +247,49 @@ public class MainActivity extends Activity {
             messages.sort((a,b)->{Timestamp ta=a.getTimestamp("createdAt"),tb=b.getTimestamp("createdAt");long x=ta==null?0:ta.toDate().getTime(),y=tb==null?0:tb.toDate().getTime();return Long.compare(x,y);});
             for(DocumentSnapshot m:messages){
                 boolean mine=auth.getUid().equals(m.getString("uid"));
-                String message=m.getString("text");if(message==null){String mediaUrl=m.getString("imageUrl");if(mediaUrl!=null&&!mediaUrl.isEmpty()){boolean videoMedia=mediaUrl.contains("/video/upload/");TextView media=text(videoMedia?"🎬 Видео · открыть":"📷 Фото · открыть",14,Color.WHITE,true);pad(media,14,12,14,12);media.setBackground(shape(mine?0xff6130c9:panel,18));media.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(mediaUrl)));}catch(Exception e){toast("Не удалось открыть файл");}});LinearLayout mediaLine=row();mediaLine.setGravity(mine?Gravity.RIGHT:Gravity.LEFT);mediaLine.addView(media,new LinearLayout.LayoutParams(-2,-2));LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(-1,-2);mlp.bottomMargin=dp(8);body.addView(mediaLine,mlp);}continue;}
+                String message=m.getString("text");if(message==null){String mediaUrl=m.getString("imageUrl");if(mediaUrl!=null&&!mediaUrl.isEmpty()){boolean videoMedia=mediaUrl.contains("/video/upload/");LinearLayout mediaLine=row();mediaLine.setGravity(mine?Gravity.RIGHT:Gravity.LEFT);if(videoMedia){TextView media=text("🎬 Видео · открыть",14,Color.WHITE,true);pad(media,14,12,14,12);media.setBackground(shape(mine?0xff6130c9:panel,18));media.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(mediaUrl)));}catch(Exception e){toast("Не удалось открыть видео");}});mediaLine.addView(media,new LinearLayout.LayoutParams(-2,-2));}else{ImageView photo=new ImageView(this);photo.setScaleType(ImageView.ScaleType.CENTER_INSIDE);photo.setBackground(shape(mine?0xff30204f:panel,16));photo.setImageDrawable(null);photo.setContentDescription("Фотография в сообщении");LinearLayout.LayoutParams photoParams=new LinearLayout.LayoutParams(dp(240),dp(190));photoParams.bottomMargin=dp(2);mediaLine.addView(photo,photoParams);loadChatPhoto(photo,mediaUrl,false);photo.setOnClickListener(v->showPhotoViewer(mediaUrl));}LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(-1,-2);mlp.bottomMargin=dp(8);body.addView(mediaLine,mlp);}continue;}
                 TextView bubble=text(message,15,Color.WHITE,false);pad(bubble,14,10,14,10);bubble.setBackground(shape(mine?0xff6130c9:panel,18));
                 LinearLayout line=row();line.setGravity(mine?Gravity.RIGHT:Gravity.LEFT);line.addView(bubble,new LinearLayout.LayoutParams(-2,-2));
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);body.addView(line,lp);
             }
             scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
         });
+    }
+
+    private void loadChatPhoto(ImageView target,String imageUrl,boolean fullSize){
+        int maxPixels=fullSize?2200:1000;
+        new Thread(()->{
+            try{
+                BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+                HttpURLConnection first=(HttpURLConnection)new URL(imageUrl).openConnection();
+                first.setConnectTimeout(15000);first.setReadTimeout(30000);first.setInstanceFollowRedirects(true);
+                InputStream firstStream=first.getInputStream();BitmapFactory.decodeStream(firstStream,null,bounds);firstStream.close();first.disconnect();
+                int sample=1;while(bounds.outWidth/sample>maxPixels||bounds.outHeight/sample>maxPixels)sample*=2;
+                BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=sample;
+                HttpURLConnection second=(HttpURLConnection)new URL(imageUrl).openConnection();
+                second.setConnectTimeout(15000);second.setReadTimeout(30000);second.setInstanceFollowRedirects(true);
+                InputStream secondStream=second.getInputStream();Bitmap bitmap=BitmapFactory.decodeStream(secondStream,null,options);secondStream.close();second.disconnect();
+                if(bitmap!=null)runOnUiThread(()->{
+                    target.setImageBitmap(bitmap);
+                    if(!fullSize){
+                        int maxW=getResources().getDisplayMetrics().widthPixels-dp(72);
+                        int maxH=dp(320);
+                        float scale=Math.min(1f,Math.min((float)maxW/bitmap.getWidth(),(float)maxH/bitmap.getHeight()));
+                        target.setLayoutParams(new LinearLayout.LayoutParams(Math.max(dp(100),(int)(bitmap.getWidth()*scale)),Math.max(dp(80),(int)(bitmap.getHeight()*scale))));
+                    }
+                });
+            }catch(Exception e){runOnUiThread(()->{if(!fullSize)target.setImageDrawable(null);});}
+        }).start();
+    }
+
+    private void showPhotoViewer(String imageUrl){
+        ImageView viewer=new ImageView(this);viewer.setBackgroundColor(Color.BLACK);viewer.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int width=getResources().getDisplayMetrics().widthPixels-dp(32);
+        int height=getResources().getDisplayMetrics().heightPixels-dp(120);
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(viewer).setPositiveButton("Закрыть",null).create();
+        dialog.show();
+        if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.black);dialog.getWindow().setLayout(width,height);}
+        loadChatPhoto(viewer,imageUrl,true);
     }
 
     private void pickMedia(boolean video){Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType(video?"video/*":"image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(Intent.createChooser(i,video?"Выбрать видео":"Выбрать фотографию"),video?PICK_VIDEO:PICK_IMAGE);}
