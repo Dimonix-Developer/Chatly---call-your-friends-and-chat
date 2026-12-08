@@ -44,7 +44,7 @@ public class CallActivity extends Activity {
     private final List<IceCandidate> pendingCandidates = new ArrayList<>();
     private final List<IceCandidate> pendingLocalCandidates = new ArrayList<>();
     private TextView status, title;
-    private Button muteButton, cameraButton, hangupButton, answerButton, rejectButton;
+    private Button muteButton, cameraButton, hangupButton, answerButton, rejectButton, messagesButton;
     private boolean initialized=false, controlsVisible=true;
     private LinearLayout callControls;
     private FrameLayout callVideoFrame;
@@ -110,7 +110,7 @@ public class CallActivity extends Activity {
         FrameLayout.LayoutParams localParams=new FrameLayout.LayoutParams(dp(112),dp(154),Gravity.RIGHT|Gravity.TOP);localParams.setMargins(0,dp(12),dp(12),0);videoFrame.addView(localView,localParams);
         if(!mediaType.equals("video")){localView.setVisibility(View.GONE);remoteView.setVisibility(View.GONE);}else{audioAvatar.setVisibility(View.GONE);remoteCaption.setVisibility(View.GONE);}
         LinearLayout controls=new LinearLayout(this);callControls=controls;controls.setGravity(Gravity.CENTER);controls.setOrientation(LinearLayout.HORIZONTAL);root.addView(controls,new LinearLayout.LayoutParams(-1,dp(82)));
-        muteButton=controlButton("Микрофон",0xff26364f);cameraButton=controlButton("Камера",0xff26364f);hangupButton=controlButton("Завершить",0xffe5484d);answerButton=controlButton("Ответить",0xff16845b);rejectButton=controlButton("Отклонить",0xffe5484d);
+        muteButton=controlButton("Выключить микрофон",0xff26364f);cameraButton=controlButton("Выключить камеру",0xff26364f);hangupButton=controlButton("Сбросить",0xffe5484d);answerButton=controlButton("Ответить",0xff16845b);rejectButton=controlButton("Отклонить",0xffe5484d);
         // Keep every control attached to the row. Incoming calls switch visibility after acceptance.
         controls.addView(muteButton);
         controls.addView(cameraButton);
@@ -128,8 +128,9 @@ public class CallActivity extends Activity {
             answerButton.setVisibility(View.GONE);
             cameraButton.setVisibility(mediaType.equals("video") ? View.VISIBLE : View.GONE);
         }
-        muteButton.setOnClickListener(v->{muted=!muted;if(localAudioTrack!=null)localAudioTrack.setEnabled(!muted);muteButton.setText(muted?"Включить звук":"Микрофон");});
-        cameraButton.setOnClickListener(v->{cameraEnabled=!cameraEnabled;if(localVideoTrack!=null)localVideoTrack.setEnabled(cameraEnabled);cameraButton.setText(cameraEnabled?"Камера выкл.":"Включить камеру");});
+        muteButton.setOnClickListener(v->{muted=!muted;if(localAudioTrack!=null)localAudioTrack.setEnabled(!muted);muteButton.setText(muted?"Включить микрофон":"Выключить микрофон");});
+        cameraButton.setOnClickListener(v->{cameraEnabled=!cameraEnabled;if(localVideoTrack!=null)localVideoTrack.setEnabled(cameraEnabled);cameraButton.setText(cameraEnabled?"Выключить камеру":"Включить камеру");});
+        messagesButton=controlButton("💬 Сообщения",0xff26364f);messagesButton.setVisibility(View.GONE);LinearLayout.LayoutParams messagesParams=new LinearLayout.LayoutParams(-1,dp(48));messagesParams.topMargin=dp(4);root.addView(messagesButton,messagesParams);messagesButton.setOnClickListener(v->openMessages());
         hangupButton.setOnClickListener(v->hangup("ended"));answerButton.setOnClickListener(v->{answerButton.setEnabled(false);answerIncoming();});rejectButton.setOnClickListener(v->hangup("rejected"));
         root.setOnClickListener(v -> toggleCallControls());
         videoFrame.setOnClickListener(v -> toggleCallControls());
@@ -211,7 +212,7 @@ public class CallActivity extends Activity {
             public void onCreateSuccess(SessionDescription offer){
                 peer.setLocalDescription(new SimpleSdp(){public void onSetSuccess(){
                     Map<String,Object> data=new HashMap<>();data.put("callerUid",auth.getUid());data.put("calleeUid",remoteUid);data.put("chatId",chatId);data.put("mediaType",mediaType);data.put("status","ringing");data.put("offer",sdpMap(offer));data.put("createdAt",FieldValue.serverTimestamp());
-                    db.collection("calls").add(data).addOnSuccessListener(ref->{callId=ref.getId();startOngoingCallService();for(IceCandidate candidate:new ArrayList<>(pendingLocalCandidates))publishCandidate(candidate);pendingLocalCandidates.clear();watchCall();watchCandidates(remoteUid);status.setText("Ожидаем ответа…");}).addOnFailureListener(e->fail("Не удалось создать звонок: "+e.getMessage()));
+                    db.collection("calls").add(data).addOnSuccessListener(ref->{callId=ref.getId();messagesButton.setVisibility(View.VISIBLE);startOngoingCallService();for(IceCandidate candidate:new ArrayList<>(pendingLocalCandidates))publishCandidate(candidate);pendingLocalCandidates.clear();watchCall();watchCandidates(remoteUid);status.setText("Ожидаем ответа…");}).addOnFailureListener(e->fail("Не удалось создать звонок: "+e.getMessage()));
                 }public void onSetFailure(String e){fail(e);}},offer);
             }
             public void onCreateFailure(String e){fail(e);}
@@ -246,6 +247,7 @@ public class CallActivity extends Activity {
                     muteButton.setVisibility(View.VISIBLE);
                     cameraButton.setVisibility(mediaType.equals("video") ? View.VISIBLE : View.GONE);
                     hangupButton.setVisibility(View.VISIBLE);
+                    messagesButton.setVisibility(View.VISIBLE);
                     startOngoingCallService();
                     watchCall();
                     watchCandidates(remoteUid);
