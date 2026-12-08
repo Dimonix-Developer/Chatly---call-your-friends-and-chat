@@ -1,6 +1,15 @@
 package com.dimonix.chatly;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.MediaStore;
+import android.graphics.Bitmap;
+import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONObject;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -23,6 +32,9 @@ public class MainActivity extends Activity {
     private LinearLayout root,body,toolbar; private String activeChatId,activeName;
     private EditText emailInput,passwordInput,messageInput,searchInput;
     private TextView statusView; private ScrollView scroll;
+    private Spinner effectSpinner,expirySpinner;
+    private static final int PICK_IMAGE=302,PICK_VIDEO=303,CAPTURE_IMAGE=301;
+    private String selectedEffect="none"; private long selectedExpiry=0;
 
     int dp(float x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
     GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
@@ -45,7 +57,15 @@ public class MainActivity extends Activity {
         auth=FirebaseAuth.getInstance();db=FirebaseFirestore.getInstance();
         if(auth.getCurrentUser()==null)showLogin();else showChats();
     }
-    private void base(){root=column();root.setBackgroundColor(bg);setContentView(root);}
+    private void base(){
+        root=column();root.setBackgroundColor(bg);setContentView(root);
+        if(android.os.Build.VERSION.SDK_INT>=30){root.setOnApplyWindowInsetsListener((v,insets)->{
+            int top=insets.getInsets(android.view.WindowInsets.Type.statusBars()).top;
+            int bottom=insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
+            v.setPadding(0,top,0,bottom);return insets;});}
+        else root.setFitsSystemWindows(true);
+        root.requestApplyInsets();
+    }
 
     private void showLogin(){
         base();
@@ -93,11 +113,27 @@ public class MainActivity extends Activity {
         }
         TextView name=text(title,19,-1,true);
         toolbar.addView(name,new LinearLayout.LayoutParams(0,dp(48),1));
-        Button logout=button("Выйти");logout.setTextSize(12);logout.setBackground(shape(0xff39304f,12));
-        toolbar.addView(logout,new LinearLayout.LayoutParams(dp(76),dp(42)));
-        logout.setOnClickListener(v->{if(chatsListener!=null)chatsListener.remove();if(messagesListener!=null)messagesListener.remove();auth.signOut();showLogin();});
+        if(activeChatId!=null){Button call=button("📞");call.setTextSize(17);call.setBackground(shape(0xff39304f,50));toolbar.addView(call,new LinearLayout.LayoutParams(dp(42),dp(42)));call.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Голосовой звонок").setMessage("Голосовые звонки пока не подключены к Android-клиенту. Они доступны в веб-версии Chatly.").setPositiveButton("Понятно",null).show());}
+        Button menu=button("⋮");menu.setTextSize(22);menu.setBackground(shape(0xff39304f,50));LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(40),dp(42));mp.leftMargin=dp(4);toolbar.addView(menu,mp);
+        menu.setOnClickListener(v->{android.widget.PopupMenu popup=new android.widget.PopupMenu(this,menu);if(activeChatId!=null){popup.getMenu().add("Настройки чата");popup.getMenu().add("Информация о чате");popup.getMenu().add("Обновить сообщения");}popup.getMenu().add("Настройки приложения");popup.getMenu().add("Выйти из аккаунта");popup.setOnMenuItemClickListener(item->{String t=item.getTitle().toString();if(t.equals("Настройки приложения")){showSettings();return true;}if(t.equals("Выйти из аккаунта")){logoutNow();return true;}if(t.equals("Настройки чата")){showChatSettings();return true;}if(t.equals("Информация о чате")){new AlertDialog.Builder(this).setTitle("Информация о чате").setMessage("Chatly ID: @"+activeName+"\nID переписки: "+activeChatId).setPositiveButton("Закрыть",null).show();return true;}if(t.equals("Обновить сообщения")){openChat(activeChatId,null,activeName);return true;}return false;});popup.show();});
+        Button logout=button("Выйти");logout.setTextSize(11);logout.setBackground(shape(0xff39304f,12));
+        toolbar.addView(logout,new LinearLayout.LayoutParams(dp(64),dp(42)));
+        logout.setOnClickListener(v->logoutNow());
         root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));
     }
+
+    private void logoutNow(){if(chatsListener!=null)chatsListener.remove();if(messagesListener!=null)messagesListener.remove();auth.signOut();showLogin();}
+
+    private void showSettings(){
+        activeChatId=null;base();header("Настройки",true);LinearLayout content=column();pad(content,18,18,18,18);
+        content.addView(text("Оформление",16,Color.WHITE,true));String[] themes={"Тёмная","Pixel","Северное сияние","Полночь","Закат","Океан","Неон"};
+        Spinner theme=new Spinner(this);theme.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,themes));content.addView(theme,new LinearLayout.LayoutParams(-1,dp(52)));
+        content.addView(text("Уведомления",16,Color.WHITE,true));Switch notifications=new Switch(this);notifications.setText("Показывать уведомления");notifications.setTextColor(Color.WHITE);notifications.setChecked(getPreferences(0).getBoolean("notifications",true));notifications.setOnCheckedChangeListener((b,on)->getPreferences(0).edit().putBoolean("notifications",on).apply());content.addView(notifications);
+        content.addView(text("Аккаунт",16,Color.WHITE,true));content.addView(text(auth.getCurrentUser()!=null&&auth.getCurrentUser().getEmail()!=null?auth.getCurrentUser().getEmail():"Chatly ID",14,muted,false));
+        Button about=button("О приложении Chatly");content.addView(about,new LinearLayout.LayoutParams(-1,dp(48)));about.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Chatly для Android").setMessage("Нативный клиент Chatly. Переписки и сообщения синхронизируются с сайтом Chatly.").setPositiveButton("ОК",null).show());
+        Button logout=button("Выйти из аккаунта");LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48));lp.topMargin=dp(12);content.addView(logout,lp);logout.setOnClickListener(v->logoutNow());root.addView(content,new LinearLayout.LayoutParams(-1,-1));
+    }
+    private void showChatSettings(){String[] effects={"Обычный","Голограмма","Свечение","Искры","Неон"};String[] values={"none","hologram","glow","sparkle","neon"};new AlertDialog.Builder(this).setTitle("Настройки чата").setItems(new String[]{"Эффект сообщений","Таймер сообщений","Тема чата"},(d,w)->{if(w==0)new AlertDialog.Builder(this).setTitle("Эффект").setSingleChoiceItems(effects,Math.max(0,Arrays.asList(values).indexOf(selectedEffect)),(x,n)->{selectedEffect=values[n];x.dismiss();}).setNegativeButton("Закрыть",null).show();else if(w==1)new AlertDialog.Builder(this).setTitle("Таймер").setSingleChoiceItems(new String[]{"Без таймера","1 минута","1 час","24 часа"},0,(x,n)->{selectedExpiry=n==1?60:n==2?3600:n==3?86400:0;x.dismiss();}).setNegativeButton("Закрыть",null).show();else new AlertDialog.Builder(this).setTitle("Тема чата").setItems(new String[]{"Pixel","Северное сияние","Полночь","Закат","Океан","Неон"},(x,n)->toast("Выбрана тема: "+new String[]{"Pixel","Северное сияние","Полночь","Закат","Океан","Неон"}[n])).show();}).setNegativeButton("Закрыть",null).show();}
 
     private void showChats(){
         if(chatsListener!=null){chatsListener.remove();chatsListener=null;}
@@ -177,6 +213,8 @@ public class MainActivity extends Activity {
         if(messagesListener!=null)messagesListener.remove();
         base();header("@"+title,true);
         scroll=new ScrollView(this);body=column();pad(body,14,12,14,12);scroll.addView(body);
+        LinearLayout tools=row();pad(tools,10,7,10,7);tools.setBackgroundColor(panel);Button gallery=button("🖼");Button video=button("🎬");Button camera=button("📷");gallery.setTextSize(17);video.setTextSize(17);camera.setTextSize(18);gallery.setBackground(shape(0xff302a49,14));video.setBackground(shape(0xff302a49,14));camera.setBackground(shape(purple,50));LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(dp(46),dp(44));tp.rightMargin=dp(8);tools.addView(gallery,tp);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(dp(46),dp(44));vp.rightMargin=dp(8);tools.addView(video,vp);tools.addView(camera,new LinearLayout.LayoutParams(dp(48),dp(48)));gallery.setOnClickListener(v->pickMedia(false));video.setOnClickListener(v->pickMedia(true));camera.setOnClickListener(v->takePhoto());root.addView(tools,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout options=row();pad(options,10,2,10,2);options.setBackgroundColor(panel);effectSpinner=new Spinner(this);effectSpinner.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Обычный","Голограмма","Свечение","Искры","Неон"}));effectSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> a){}public void onItemSelected(android.widget.AdapterView<?> a,View v,int p,long id){selectedEffect=new String[]{"none","hologram","glow","sparkle","neon"}[p];}});expirySpinner=new Spinner(this);expirySpinner.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Без таймера","1 мин","1 час","24 часа"}));expirySpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> a){}public void onItemSelected(android.widget.AdapterView<?> a,View v,int p,long id){selectedExpiry=p==1?60:p==2?3600:p==3?86400:0;}});options.addView(effectSpinner,new LinearLayout.LayoutParams(0,dp(42),1));options.addView(expirySpinner,new LinearLayout.LayoutParams(0,dp(42),1));root.addView(options,new LinearLayout.LayoutParams(-1,-2));
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout composer=row();pad(composer,10,9,10,9);composer.setBackgroundColor(panel);
         messageInput=new EditText(this);messageInput.setSingleLine(true);messageInput.setHint("Напишите сообщение…");
@@ -202,11 +240,17 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void pickMedia(boolean video){Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType(video?"video/*":"image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(Intent.createChooser(i,video?"Выбрать видео":"Выбрать фотографию"),video?PICK_VIDEO:PICK_IMAGE);}
+    private void takePhoto(){try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),CAPTURE_IMAGE);}catch(Exception e){toast("Камера недоступна: "+e.getLocalizedMessage());}}
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(resultCode!=RESULT_OK||data==null)return;try{if(requestCode==CAPTURE_IMAGE){Bitmap bitmap=(Bitmap)data.getExtras().get("data");if(bitmap==null){toast("Камера не вернула фото");return;}File f=File.createTempFile("chatly-camera-",".jpg",getCacheDir());FileOutputStream out=new FileOutputStream(f);bitmap.compress(Bitmap.CompressFormat.JPEG,90,out);out.close();uploadMedia(Uri.fromFile(f),false);}else if(requestCode==PICK_IMAGE)uploadMedia(data.getData(),false);else if(requestCode==PICK_VIDEO)uploadMedia(data.getData(),true);}catch(Exception e){toast("Не удалось обработать файл: "+e.getLocalizedMessage());}}
+    private void uploadMedia(Uri uri,boolean video){if(uri==null||activeChatId==null)return;final String chatIdForUpload=activeChatId;final String uidForUpload=auth.getUid();toast(video?"Загружаем видео…":"Загружаем фото…");new Thread(()->{HttpURLConnection conn=null;try{String boundary="----ChatlyBoundary"+System.currentTimeMillis();String endpoint="https://api.cloudinary.com/v1_1/how79nbz/"+(video?"video":"image")+"/upload";conn=(HttpURLConnection)new URL(endpoint).openConnection();conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setConnectTimeout(20000);conn.setReadTimeout(60000);conn.setRequestProperty("Content-Type","multipart/form-data; boundary="+boundary);DataOutputStream out=new DataOutputStream(conn.getOutputStream());writePart(out,boundary,"upload_preset","ml_default");writePart(out,boundary,"folder","chatly/"+chatIdForUpload+"/"+uidForUpload);String mime=getContentResolver().getType(uri);if(mime==null)mime=video?"video/mp4":"image/jpeg";out.writeBytes("--"+boundary+"\r\nContent-Disposition: form-data; name=\\\"file\\\"; filename=\\\"upload."+(video?"mp4":"jpg")+"\\\"\r\nContent-Type: "+mime+"\r\n\r\n");InputStream in=getContentResolver().openInputStream(uri);byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);in.close();out.writeBytes("\r\n--"+boundary+"--\r\n");out.flush();out.close();int code=conn.getResponseCode();InputStream response=code>=200&&code<300?conn.getInputStream():conn.getErrorStream();ByteArrayOutputStream bytes=new ByteArrayOutputStream();while((n=response.read(buf))!=-1)bytes.write(buf,0,n);response.close();JSONObject json=new JSONObject(bytes.toString("UTF-8"));if(code<200||code>=300)throw new Exception(json.optJSONObject("error")!=null?json.optJSONObject("error").optString("message"):"Cloudinary error "+code);String url=json.optString("secure_url"),publicId=json.optString("public_id");if(url.isEmpty())throw new Exception("Cloudinary не вернул ссылку");Map<String,Object> msg=new HashMap<>();msg.put("type","image");msg.put("imageUrl",url);msg.put("imagePath",publicId);msg.put("uid",uidForUpload);msg.put("effect",selectedEffect);msg.put("expiresAt",selectedExpiry>0?new Timestamp(new Date(System.currentTimeMillis()+selectedExpiry*1000L)):null);msg.put("createdAt",FieldValue.serverTimestamp());db.collection("chats").document(chatIdForUpload).collection("messages").add(msg).addOnSuccessListener(x->{db.collection("chats").document(chatIdForUpload).update("lastMessage",video?"🎬 Видео":"📷 Фото","lastSenderUid",uidForUpload,"lastMessageAt",FieldValue.serverTimestamp());toast(video?"Видео отправлено":"Фото отправлено");}).addOnFailureListener(e->toast("Файл загружен, но сообщение не отправлено: "+e.getLocalizedMessage()));}catch(Exception e){runOnUiThread(()->toast("Ошибка загрузки: "+e.getLocalizedMessage()));}finally{if(conn!=null)conn.disconnect();}}).start();}
+    private void writePart(DataOutputStream out,String boundary,String name,String value)throws IOException{out.writeBytes("--"+boundary+"\r\nContent-Disposition: form-data; name=\\\""+name+"\\\"\r\n\r\n"+value+"\r\n");}
+
     private void sendMessage(){
         if(activeChatId==null||messageInput==null)return;
         String message=messageInput.getText().toString().trim();if(message.isEmpty())return;
         String uid=auth.getUid();messageInput.setEnabled(false);
-        Map<String,Object> data=new HashMap<>();data.put("type","text");data.put("text",message);data.put("uid",uid);data.put("effect","none");data.put("expiresAt",null);data.put("createdAt",FieldValue.serverTimestamp());
+        Map<String,Object> data=new HashMap<>();data.put("type","text");data.put("text",message);data.put("uid",uid);data.put("effect",selectedEffect);data.put("expiresAt",selectedExpiry>0?new Timestamp(new Date(System.currentTimeMillis()+selectedExpiry*1000L)):null);data.put("createdAt",FieldValue.serverTimestamp());
         String chat=activeChatId;
         db.collection("chats").document(chat).collection("messages").add(data).addOnSuccessListener(ref->{
             messageInput.setText("");messageInput.setEnabled(true);
