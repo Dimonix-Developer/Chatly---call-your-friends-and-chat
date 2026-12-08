@@ -29,7 +29,7 @@ import java.util.*;
 public class MainActivity extends Activity {
     private final int bg=0xfff0f2f5,panel=0xffffffff,purple=0xff0077ff,muted=0xff818c99,textPrimary=0xff222222;
     private FirebaseAuth auth; private FirebaseFirestore db;
-    private ListenerRegistration chatsListener,messagesListener;
+    private ListenerRegistration chatsListener,messagesListener,incomingCallsListener; private String pendingIncomingCallId;
     private LinearLayout root,body,toolbar; private String activeChatId,activeName;
     private EditText emailInput,passwordInput,messageInput,searchInput;
     private TextView statusView; private ScrollView scroll;
@@ -114,13 +114,54 @@ public class MainActivity extends Activity {
         }
         TextView name=text(title,19,0xff222222,true);
         toolbar.addView(name,new LinearLayout.LayoutParams(0,dp(48),1));
-        if(activeChatId!=null){Button call=button("📞");call.setTextSize(17);call.setBackground(shape(0xff39304f,50));toolbar.addView(call,new LinearLayout.LayoutParams(dp(42),dp(42)));call.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Голосовой звонок").setMessage("Голосовые звонки пока не подключены к Android-клиенту. Они доступны в веб-версии Chatly.").setPositiveButton("Понятно",null).show());}
+        if(activeChatId!=null){Button call=button("📞");call.setTextSize(17);call.setBackground(shape(0xff0077ff,50));toolbar.addView(call,new LinearLayout.LayoutParams(dp(42),dp(42)));call.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Позвонить").setItems(new String[]{"📞 Аудиозвонок","🎥 Видеозвонок"},(d,which)->startNativeCall(which==1?"video":"audio")).show());}
         Button menu=button("⋮");menu.setTextSize(22);menu.setBackground(shape(0xff39304f,50));LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(40),dp(42));mp.leftMargin=dp(4);toolbar.addView(menu,mp);
         menu.setOnClickListener(v->{android.widget.PopupMenu popup=new android.widget.PopupMenu(this,menu);if(activeChatId!=null){popup.getMenu().add("Настройки чата");popup.getMenu().add("Информация о чате");popup.getMenu().add("Обновить сообщения");}popup.getMenu().add("Настройки приложения");popup.getMenu().add("Выйти из аккаунта");popup.setOnMenuItemClickListener(item->{String t=item.getTitle().toString();if(t.equals("Настройки приложения")){showSettings();return true;}if(t.equals("Выйти из аккаунта")){logoutNow();return true;}if(t.equals("Настройки чата")){showChatSettings();return true;}if(t.equals("Информация о чате")){new AlertDialog.Builder(this).setTitle("Информация о чате").setMessage("Chatly ID: @"+activeName+"\nID переписки: "+activeChatId).setPositiveButton("Закрыть",null).show();return true;}if(t.equals("Обновить сообщения")){openChat(activeChatId,null,activeName);return true;}return false;});popup.show();});
         Button logout=button("Выйти");logout.setTextSize(11);logout.setBackground(shape(0xff39304f,12));
         toolbar.addView(logout,new LinearLayout.LayoutParams(dp(64),dp(42)));
         logout.setOnClickListener(v->logoutNow());
         root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));
+    }
+
+    private void startNativeCall(String mediaType){
+        if(activeChatId==null||auth.getCurrentUser()==null){toast("Сначала открой переписку.");return;}
+        db.collection("chats").document(activeChatId).get().addOnSuccessListener(chat->{
+            List<String> members=(List<String>)chat.get("members");
+            String remoteUid=null;
+            if(members!=null)for(String member:members)if(!member.equals(auth.getUid()))remoteUid=member;
+            if(remoteUid==null){toast("Не удалось определить собеседника.");return;}
+            Intent intent=new Intent(this,CallActivity.class);
+            intent.putExtra("outgoing",true);intent.putExtra("chatId",activeChatId);intent.putExtra("remoteUid",remoteUid);
+            intent.putExtra("remoteName",activeName);intent.putExtra("mediaType",mediaType);
+            startActivity(intent);
+        }).addOnFailureListener(e->toast("Не удалось начать звонок: "+friendlyError(e)));
+    }
+
+    private void watchIncomingCalls(String chatId){
+        if(incomingCallsListener!=null){incomingCallsListener.remove();incomingCallsListener=null;}
+        if(auth.getCurrentUser()==null)return;
+        String myUid=auth.getUid();
+        incomingCallsListener=db.collection("calls").whereEqualTo("calleeUid",myUid).addSnapshotListener((snap,error)->{
+            if(error!=null||snap==null||isFinishing())return;
+            for(DocumentChange change:snap.getDocumentChanges()){
+                if(change.getType()!=DocumentChange.Type.ADDED&&change.getType()!=DocumentChange.Type.MODIFIED)continue;
+                DocumentSnapshot call=change.getDocument();String state=call.getString("status");
+                String callChat=call.getString("chatId");String caller=call.getString("callerUid");
+                if(!"ringing".equals(state)||!chatId.equals(callChat)||caller==null||caller.equals(myUid)||call.getId().equals(pendingIncomingCallId))continue;
+                pendingIncomingCallId=call.getId();
+                String callType="video".equals(call.getString("mediaType"))?"видеозвонок":"аудиозвонок";
+                new AlertDialog.Builder(this).setTitle("Входящий "+callType)
+                    .setMessage("Пользователь @"+(activeName==null?"Chatly":activeName)+" звонит вам.")
+                    .setPositiveButton("Ответить",(d,w)->{
+                        Intent intent=new Intent(this,CallActivity.class);intent.putExtra("outgoing",false);
+                        intent.putExtra("callId",call.getId());intent.putExtra("chatId",chatId);
+                        intent.putExtra("remoteUid",caller);intent.putExtra("remoteName",activeName);
+                        intent.putExtra("mediaType","video".equals(call.getString("mediaType"))?"video":"audio");startActivity(intent);
+                    }).setNegativeButton("Отклонить",(d,w)->db.collection("calls").document(call.getId()).update("status","rejected"))
+                    .setOnCancelListener(d->{pendingIncomingCallId=null;}).show();
+                break;
+            }
+        });
     }
 
     private void addBottomNav(String selected){
@@ -134,7 +175,7 @@ public class MainActivity extends Activity {
     private void loadAvatar(ImageView view,String url){new Thread(()->{try{Bitmap bitmap=BitmapFactory.decodeStream(new URL(url).openStream());if(bitmap!=null)runOnUiThread(()->view.setImageBitmap(bitmap));}catch(Exception ignored){}}).start();}
     private String friendlyError(Exception e){String m=e==null?"":String.valueOf(e.getLocalizedMessage());String lower=m.toLowerCase(Locale.ROOT);if(lower.contains("offline")||lower.contains("unavailable")||lower.contains("network"))return "Клиент не подключён к Firebase. Проверь интернет и повтори попытку.";if(lower.contains("permission_denied")||lower.contains("permission denied"))return "Firebase отклонил доступ. Нужно проверить правила Firestore.";return m.isEmpty()?"Неизвестная ошибка":m;}
 
-    private void logoutNow(){if(chatsListener!=null)chatsListener.remove();if(messagesListener!=null)messagesListener.remove();auth.signOut();showLogin();}
+    private void logoutNow(){if(chatsListener!=null)chatsListener.remove();if(messagesListener!=null)messagesListener.remove();if(incomingCallsListener!=null)incomingCallsListener.remove();auth.signOut();showLogin();}
 
     private void showSettings(){
         activeChatId=null;base();header("Настройки",true);LinearLayout content=column();pad(content,18,18,18,18);
@@ -227,6 +268,7 @@ public class MainActivity extends Activity {
         activeChatId=id;activeName=title;
         if(chatsListener!=null){chatsListener.remove();chatsListener=null;}
         if(messagesListener!=null)messagesListener.remove();
+        watchIncomingCalls(id);
         base();header("@"+title,true);
         statusView=text("Загружаем сообщения…",12,muted,false);pad(statusView,12,4,12,4);root.addView(statusView);scroll=new ScrollView(this);body=column();pad(body,14,12,14,12);scroll.addView(body);
         LinearLayout tools=row();pad(tools,10,7,10,7);tools.setBackgroundColor(panel);Button gallery=button("🖼");Button video=button("🎬");Button camera=button("📷");gallery.setTextSize(17);video.setTextSize(17);camera.setTextSize(18);gallery.setBackground(shape(0xff302a49,14));video.setBackground(shape(0xff302a49,14));camera.setBackground(shape(purple,50));LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(dp(46),dp(44));tp.rightMargin=dp(8);tools.addView(gallery,tp);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(dp(46),dp(44));vp.rightMargin=dp(8);tools.addView(video,vp);tools.addView(camera,new LinearLayout.LayoutParams(dp(48),dp(48)));gallery.setOnClickListener(v->pickMedia(false));video.setOnClickListener(v->pickMedia(true));camera.setOnClickListener(v->takePhoto());root.addView(tools,new LinearLayout.LayoutParams(-1,-2));
@@ -380,5 +422,5 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed(){if(activeChatId!=null)showChats();else super.onBackPressed();}
-    @Override protected void onDestroy(){if(chatsListener!=null)chatsListener.remove();if(messagesListener!=null)messagesListener.remove();super.onDestroy();}
+    @Override protected void onDestroy(){if(chatsListener!=null)chatsListener.remove();if(messagesListener!=null)messagesListener.remove();if(incomingCallsListener!=null)incomingCallsListener.remove();super.onDestroy();}
 }
