@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
         if(FirebaseApp.getApps(this).isEmpty())FirebaseApp.initializeApp(this);
         PushNotifications.ensurePermission(this);
         auth=FirebaseAuth.getInstance();db=FirebaseFirestore.getInstance();
-        if(auth.getCurrentUser()==null)showLogin();else { PushNotifications.registerToken(); showChats(); }
+        if(auth.getCurrentUser()==null)showLogin();else { PushNotifications.registerToken(); String requestedChatId=getIntent().getStringExtra("openChatId"); if(requestedChatId!=null&&!requestedChatId.isEmpty())openChatById(requestedChatId);else showChats(); }
     }
     private void base(){
         root=column();root.setBackgroundColor(bg);setContentView(root);
@@ -118,6 +118,21 @@ public class MainActivity extends Activity {
         toolbar.addView(logout,new LinearLayout.LayoutParams(dp(64),dp(42)));
         logout.setOnClickListener(v->logoutNow());
         root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));
+    }
+
+    private void openChatById(String chatId){
+        db.collection("chats").document(chatId).get().addOnSuccessListener(chat->{
+            if(!chat.exists()){showChats();toast("Переписка не найдена.");return;}
+            List<String> members=(List<String>)chat.get("members");
+            String otherUid=null;
+            if(members!=null)for(String member:members)if(!member.equals(auth.getUid()))otherUid=member;
+            if(otherUid==null){showChats();toast("Не удалось определить собеседника.");return;}
+            final String targetUid=otherUid;
+            db.collection("users").document(targetUid).get().addOnSuccessListener(profile->{
+                String username=profile.exists()?profile.getString("username"):"Собеседник";
+                openChat(chatId,targetUid,username==null?"Собеседник":username);
+            }).addOnFailureListener(e->{showChats();toast("Не удалось открыть сообщения: "+friendlyError(e));});
+        }).addOnFailureListener(e->{showChats();toast("Не удалось открыть чат: "+friendlyError(e));});
     }
 
     private void startNativeCall(String mediaType){
