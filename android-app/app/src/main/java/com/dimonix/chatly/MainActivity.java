@@ -204,8 +204,8 @@ public class MainActivity extends Activity {
                 if(!existing.exists()) {Map<String,Object> data=new HashMap<>();data.put("members",ids);data.put("createdAt",FieldValue.serverTimestamp());transaction.set(chatRef,data);}
                 return null;
             }).addOnSuccessListener(v->{openChat(chatId,targetUid,username);})
-              .addOnFailureListener(e->statusView.setText("Не удалось создать чат: "+e.getLocalizedMessage()));
-        }).addOnFailureListener(e->statusView.setText("Ошибка поиска: "+e.getLocalizedMessage()));
+              .addOnFailureListener(e->statusView.setText("Не удалось создать чат: "+friendlyError(e)));
+        }).addOnFailureListener(e->statusView.setText("Ошибка поиска: "+friendlyError(e)));
     }
 
     private void searchUserFallback(String username){db.collection("users").whereEqualTo("username",username).limit(1).get().addOnSuccessListener(users->{if(users.isEmpty()){statusView.setText("Пользователь @"+username+" не найден. Проверь написание Chatly ID.");return;}String uid=users.getDocuments().get(0).getId();openChatForUser(username,uid);}).addOnFailureListener(e->statusView.setText("Не удалось найти пользователя: "+friendlyError(e)));}
