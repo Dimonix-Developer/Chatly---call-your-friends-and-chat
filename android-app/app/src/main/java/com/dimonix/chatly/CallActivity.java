@@ -88,26 +88,37 @@ public class CallActivity extends Activity {
     }
 
     private void buildUi(){
-        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(18,28,18,18);root.setBackgroundColor(Color.rgb(12,18,32));setContentView(root);
-        title=new TextView(this);title.setText((mediaType.equals("video")?"Видеозвонок":"Аудиозвонок")+" · "+(remoteName==null?"Chatly":remoteName));title.setTextColor(Color.WHITE);title.setTextSize(21);title.setTypeface(null,Typeface.BOLD);title.setGravity(Gravity.CENTER);root.addView(title,new LinearLayout.LayoutParams(-1,58));
-        status=new TextView(this);status.setText(outgoing?"Вызываем собеседника…":"Входящий звонок");status.setTextColor(0xffcbd5e1);status.setTextSize(15);status.setGravity(Gravity.CENTER);root.addView(status,new LinearLayout.LayoutParams(-1,42));
-        FrameLayout videoFrame=new FrameLayout(this);videoFrame.setBackgroundColor(Color.BLACK);LinearLayout.LayoutParams vf=new LinearLayout.LayoutParams(-1,0,1);vf.topMargin=12;vf.bottomMargin=16;root.addView(videoFrame,vf);
-        egl=EglBase.create();
-        remoteView=new SurfaceViewRenderer(this);remoteView.init(egl.getEglBaseContext(),null);remoteView.setEnableHardwareScaler(true);remoteView.setMirror(false);videoFrame.addView(remoteView,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout root=new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18),dp(24),dp(18),dp(18));
+        root.setBackgroundColor(0xff080d19);
+        setContentView(root);
+        TextView topLabel=new TextView(this);
+        topLabel.setText("CHATLY  •  ЗВОНОК");topLabel.setTextColor(0xff7f91ad);topLabel.setTextSize(11);topLabel.setLetterSpacing(0.16f);topLabel.setGravity(Gravity.CENTER);
+        root.addView(topLabel,new LinearLayout.LayoutParams(-1,dp(28)));
+        title=new TextView(this);title.setText(mediaType.equals("video")?"Видеозвонок":"Аудиозвонок");title.setTextColor(Color.WHITE);title.setTextSize(23);title.setTypeface(null,Typeface.BOLD);title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,dp(42));tp.topMargin=dp(4);root.addView(title,tp);
+        status=new TextView(this);status.setText(outgoing?"Вызов собеседника…":"Входящий звонок");status.setTextColor(0xffcbd5e1);status.setTextSize(14);status.setGravity(Gravity.CENTER);status.setBackground(roundDrawable(0xff172238,24));
+        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,dp(36));sp.gravity=Gravity.CENTER;sp.topMargin=dp(8);sp.bottomMargin=dp(14);root.addView(status,sp);
+        FrameLayout videoFrame=new FrameLayout(this);videoFrame.setBackground(roundDrawable(0xff111c30,26));videoFrame.setClipToOutline(true);
+        LinearLayout.LayoutParams vf=new LinearLayout.LayoutParams(-1,0,1);vf.topMargin=dp(4);vf.bottomMargin=dp(18);root.addView(videoFrame,vf);
+        egl=EglBase.create();remoteView=new SurfaceViewRenderer(this);remoteView.init(egl.getEglBaseContext(),null);remoteView.setEnableHardwareScaler(true);remoteView.setMirror(false);videoFrame.addView(remoteView,new FrameLayout.LayoutParams(-1,-1));
+        TextView audioAvatar=new TextView(this);String initials=(remoteName==null||remoteName.trim().isEmpty())?"C":remoteName.trim().substring(0,1).toUpperCase(Locale.ROOT);audioAvatar.setText(initials);audioAvatar.setTextColor(Color.WHITE);audioAvatar.setTextSize(42);audioAvatar.setTypeface(null,Typeface.BOLD);audioAvatar.setGravity(Gravity.CENTER);audioAvatar.setBackground(roundDrawable(0xff2456a6,100));
+        videoFrame.addView(audioAvatar,new FrameLayout.LayoutParams(dp(132),dp(132),Gravity.CENTER));
+        TextView remoteCaption=new TextView(this);remoteCaption.setText(remoteName==null?"Собеседник":"@"+remoteName);remoteCaption.setTextColor(Color.WHITE);remoteCaption.setTextSize(17);remoteCaption.setTypeface(null,Typeface.BOLD);remoteCaption.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams captionParams=new FrameLayout.LayoutParams(-1,dp(44),Gravity.BOTTOM);captionParams.bottomMargin=dp(16);videoFrame.addView(remoteCaption,captionParams);
         localView=new SurfaceViewRenderer(this);localView.init(egl.getEglBaseContext(),null);localView.setEnableHardwareScaler(true);localView.setMirror(true);
-        FrameLayout.LayoutParams localParams=new FrameLayout.LayoutParams(dp(112),dp(156),Gravity.RIGHT|Gravity.TOP);localParams.setMargins(0,12,12,0);videoFrame.addView(localView,localParams);
-        if(!mediaType.equals("video")){localView.setVisibility(View.GONE);remoteView.setVisibility(View.GONE);}
-        LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);controls.setOrientation(LinearLayout.HORIZONTAL);root.addView(controls,new LinearLayout.LayoutParams(-1,72));
-        muteButton=controlButton("Микрофон");cameraButton=controlButton("Камера");hangupButton=controlButton("Завершить");answerButton=controlButton("Ответить");rejectButton=controlButton("Отклонить");
-        controls.addView(muteButton);if(mediaType.equals("video"))controls.addView(cameraButton);controls.addView(hangupButton);
-        if(!outgoing){answerButton.setVisibility(View.VISIBLE);rejectButton.setVisibility(View.VISIBLE);controls.addView(answerButton);controls.addView(rejectButton);muteButton.setVisibility(View.GONE);cameraButton.setVisibility(View.GONE);hangupButton.setVisibility(View.GONE);}
+        FrameLayout.LayoutParams localParams=new FrameLayout.LayoutParams(dp(112),dp(154),Gravity.RIGHT|Gravity.TOP);localParams.setMargins(0,dp(12),dp(12),0);videoFrame.addView(localView,localParams);
+        if(!mediaType.equals("video")){localView.setVisibility(View.GONE);remoteView.setVisibility(View.GONE);}else{audioAvatar.setVisibility(View.GONE);remoteCaption.setVisibility(View.GONE);}
+        LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);controls.setOrientation(LinearLayout.HORIZONTAL);root.addView(controls,new LinearLayout.LayoutParams(-1,dp(82)));
+        muteButton=controlButton("Микрофон",0xff26364f);cameraButton=controlButton("Камера",0xff26364f);hangupButton=controlButton("Завершить",0xffe5484d);answerButton=controlButton("Ответить",0xff16845b);rejectButton=controlButton("Отклонить",0xffe5484d);
+        if(outgoing){controls.addView(muteButton);if(mediaType.equals("video"))controls.addView(cameraButton);controls.addView(hangupButton);}else{controls.addView(rejectButton);controls.addView(answerButton);muteButton.setVisibility(View.GONE);cameraButton.setVisibility(View.GONE);hangupButton.setVisibility(View.GONE);}
         muteButton.setOnClickListener(v->{muted=!muted;if(localAudioTrack!=null)localAudioTrack.setEnabled(!muted);muteButton.setText(muted?"Включить звук":"Микрофон");});
         cameraButton.setOnClickListener(v->{cameraEnabled=!cameraEnabled;if(localVideoTrack!=null)localVideoTrack.setEnabled(cameraEnabled);cameraButton.setText(cameraEnabled?"Камера выкл.":"Включить камеру");});
-        hangupButton.setOnClickListener(v->hangup("ended"));
-        answerButton.setOnClickListener(v->{answerButton.setEnabled(false);answerIncoming();});
-        rejectButton.setOnClickListener(v->hangup("rejected"));
+        hangupButton.setOnClickListener(v->hangup("ended"));answerButton.setOnClickListener(v->{answerButton.setEnabled(false);answerIncoming();});rejectButton.setOnClickListener(v->hangup("rejected"));
     }
-    private Button controlButton(String label){Button b=new Button(this);b.setText(label);b.setTextColor(Color.WHITE);b.setAllCaps(false);b.setBackgroundColor(0xff26344d);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,56);p.setMargins(4,4,4,4);b.setLayoutParams(p);return b;}
+    private android.graphics.drawable.GradientDrawable roundDrawable(int color,int radius){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
+    private Button controlButton(String label,int color){Button b=new Button(this);b.setText(label);b.setTextColor(Color.WHITE);b.setTextSize(12);b.setTypeface(null,Typeface.BOLD);b.setAllCaps(false);b.setMinWidth(0);b.setPadding(dp(10),0,dp(10),0);b.setBackground(roundDrawable(color,28));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(58),1);p.setMargins(dp(4),dp(4),dp(4),dp(4));b.setLayoutParams(p);return b;}
     private int dp(int x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
 
