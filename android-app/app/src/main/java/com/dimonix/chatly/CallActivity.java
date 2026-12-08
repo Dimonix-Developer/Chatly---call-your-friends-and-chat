@@ -2,6 +2,7 @@ package com.dimonix.chatly;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Intent;
 import android.app.AlertDialog;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
@@ -44,7 +45,10 @@ public class CallActivity extends Activity {
     private final List<IceCandidate> pendingLocalCandidates = new ArrayList<>();
     private TextView status, title;
     private Button muteButton, cameraButton, hangupButton, answerButton, rejectButton;
-    private boolean initialized=false;
+    private boolean initialized=false, controlsVisible=true;
+    private LinearLayout callControls;
+    private FrameLayout callVideoFrame;
+
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -95,7 +99,7 @@ public class CallActivity extends Activity {
         LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,dp(42));tp.topMargin=dp(4);root.addView(title,tp);
         status=new TextView(this);status.setText(outgoing?"Вызов собеседника…":"Входящий звонок");status.setTextColor(0xffcbd5e1);status.setTextSize(14);status.setGravity(Gravity.CENTER);status.setBackground(roundDrawable(0xff172238,24));
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,dp(36));sp.gravity=Gravity.CENTER;sp.topMargin=dp(8);sp.bottomMargin=dp(14);root.addView(status,sp);
-        FrameLayout videoFrame=new FrameLayout(this);videoFrame.setBackground(roundDrawable(0xff111c30,26));videoFrame.setClipToOutline(true);
+        FrameLayout videoFrame=new FrameLayout(this);callVideoFrame=videoFrame;videoFrame.setBackground(roundDrawable(0xff111c30,26));videoFrame.setClipToOutline(true);
         LinearLayout.LayoutParams vf=new LinearLayout.LayoutParams(-1,0,1);vf.topMargin=dp(4);vf.bottomMargin=dp(18);root.addView(videoFrame,vf);
         egl=EglBase.create();remoteView=new SurfaceViewRenderer(this);remoteView.init(egl.getEglBaseContext(),null);remoteView.setEnableHardwareScaler(true);remoteView.setMirror(false);videoFrame.addView(remoteView,new FrameLayout.LayoutParams(-1,-1));
         TextView audioAvatar=new TextView(this);String initials=(remoteName==null||remoteName.trim().isEmpty())?"C":remoteName.trim().substring(0,1).toUpperCase(Locale.ROOT);audioAvatar.setText(initials);audioAvatar.setTextColor(Color.WHITE);audioAvatar.setTextSize(42);audioAvatar.setTypeface(null,Typeface.BOLD);audioAvatar.setGravity(Gravity.CENTER);audioAvatar.setBackground(roundDrawable(0xff2456a6,100));
@@ -105,12 +109,18 @@ public class CallActivity extends Activity {
         localView=new SurfaceViewRenderer(this);localView.init(egl.getEglBaseContext(),null);localView.setEnableHardwareScaler(true);localView.setMirror(true);
         FrameLayout.LayoutParams localParams=new FrameLayout.LayoutParams(dp(112),dp(154),Gravity.RIGHT|Gravity.TOP);localParams.setMargins(0,dp(12),dp(12),0);videoFrame.addView(localView,localParams);
         if(!mediaType.equals("video")){localView.setVisibility(View.GONE);remoteView.setVisibility(View.GONE);}else{audioAvatar.setVisibility(View.GONE);remoteCaption.setVisibility(View.GONE);}
-        LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);controls.setOrientation(LinearLayout.HORIZONTAL);root.addView(controls,new LinearLayout.LayoutParams(-1,dp(82)));
+        LinearLayout controls=new LinearLayout(this);callControls=controls;controls.setGravity(Gravity.CENTER);controls.setOrientation(LinearLayout.HORIZONTAL);root.addView(controls,new LinearLayout.LayoutParams(-1,dp(82)));
         muteButton=controlButton("Микрофон",0xff26364f);cameraButton=controlButton("Камера",0xff26364f);hangupButton=controlButton("Завершить",0xffe5484d);answerButton=controlButton("Ответить",0xff16845b);rejectButton=controlButton("Отклонить",0xffe5484d);
         if(outgoing){controls.addView(muteButton);if(mediaType.equals("video"))controls.addView(cameraButton);controls.addView(hangupButton);}else{controls.addView(rejectButton);controls.addView(answerButton);muteButton.setVisibility(View.GONE);cameraButton.setVisibility(View.GONE);hangupButton.setVisibility(View.GONE);}
         muteButton.setOnClickListener(v->{muted=!muted;if(localAudioTrack!=null)localAudioTrack.setEnabled(!muted);muteButton.setText(muted?"Включить звук":"Микрофон");});
         cameraButton.setOnClickListener(v->{cameraEnabled=!cameraEnabled;if(localVideoTrack!=null)localVideoTrack.setEnabled(cameraEnabled);cameraButton.setText(cameraEnabled?"Камера выкл.":"Включить камеру");});
         hangupButton.setOnClickListener(v->hangup("ended"));answerButton.setOnClickListener(v->{answerButton.setEnabled(false);answerIncoming();});rejectButton.setOnClickListener(v->hangup("rejected"));
+        root.setOnClickListener(v -> toggleCallControls());
+        videoFrame.setOnClickListener(v -> toggleCallControls());
+        audioAvatar.setOnClickListener(v -> toggleCallControls());
+        remoteCaption.setOnClickListener(v -> toggleCallControls());
+        localView.setOnClickListener(v -> toggleCallControls());
+        remoteView.setOnClickListener(v -> toggleCallControls());
     }
     private android.graphics.drawable.GradientDrawable roundDrawable(int color,int radius){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
     private Button controlButton(String label,int color){Button b=new Button(this);b.setText(label);b.setTextColor(Color.WHITE);b.setTextSize(12);b.setTypeface(null,Typeface.BOLD);b.setAllCaps(false);b.setMinWidth(0);b.setPadding(dp(10),0,dp(10),0);b.setBackground(roundDrawable(color,28));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(58),1);p.setMargins(dp(4),dp(4),dp(4),dp(4));b.setLayoutParams(p);return b;}
@@ -185,7 +195,7 @@ public class CallActivity extends Activity {
             public void onCreateSuccess(SessionDescription offer){
                 peer.setLocalDescription(new SimpleSdp(){public void onSetSuccess(){
                     Map<String,Object> data=new HashMap<>();data.put("callerUid",auth.getUid());data.put("calleeUid",remoteUid);data.put("chatId",chatId);data.put("mediaType",mediaType);data.put("status","ringing");data.put("offer",sdpMap(offer));data.put("createdAt",FieldValue.serverTimestamp());
-                    db.collection("calls").add(data).addOnSuccessListener(ref->{callId=ref.getId();for(IceCandidate candidate:new ArrayList<>(pendingLocalCandidates))publishCandidate(candidate);pendingLocalCandidates.clear();watchCall();watchCandidates(remoteUid);status.setText("Ожидаем ответа…");}).addOnFailureListener(e->fail("Не удалось создать звонок: "+e.getMessage()));
+                    db.collection("calls").add(data).addOnSuccessListener(ref->{callId=ref.getId();startOngoingCallService();for(IceCandidate candidate:new ArrayList<>(pendingLocalCandidates))publishCandidate(candidate);pendingLocalCandidates.clear();watchCall();watchCandidates(remoteUid);status.setText("Ожидаем ответа…");}).addOnFailureListener(e->fail("Не удалось создать звонок: "+e.getMessage()));
                 }public void onSetFailure(String e){fail(e);}},offer);
             }
             public void onCreateFailure(String e){fail(e);}
@@ -214,7 +224,7 @@ public class CallActivity extends Activity {
             SessionDescription remote=new SessionDescription(SessionDescription.Type.OFFER,(String)offer.get("sdp"));
             peer.setRemoteDescription(new SimpleSdp(){public void onSetSuccess(){flushCandidates();peer.createAnswer(new SimpleSdp(){public void onCreateSuccess(SessionDescription answer){peer.setLocalDescription(new SimpleSdp(){public void onSetSuccess(){
                 Map<String,Object> update=new HashMap<>();update.put("answer",sdpMap(answer));update.put("status","accepted");
-                db.collection("calls").document(callId).update(update).addOnSuccessListener(v->{answerButton.setVisibility(View.GONE);rejectButton.setVisibility(View.GONE);muteButton.setVisibility(View.VISIBLE);if(mediaType.equals("video"))cameraButton.setVisibility(View.VISIBLE);hangupButton.setVisibility(View.VISIBLE);watchCall();watchCandidates(remoteUid);status.setText("Подключаемся…");}).addOnFailureListener(e->fail(e.getMessage()));
+                db.collection("calls").document(callId).update(update).addOnSuccessListener(v->{answerButton.setVisibility(View.GONE);rejectButton.setVisibility(View.GONE);muteButton.setVisibility(View.VISIBLE);if(mediaType.equals("video"))cameraButton.setVisibility(View.VISIBLE);hangupButton.setVisibility(View.VISIBLE);startOngoingCallService();watchCall();watchCandidates(remoteUid);status.setText("Подключаемся…");}).addOnFailureListener(e->fail(e.getMessage()));
             }public void onSetFailure(String e){fail(e);}},answer);}public void onCreateFailure(String e){fail(e);}},new MediaConstraints());}public void onSetFailure(String e){fail(e);}},remote);
             watchCandidates(remoteUid);
         }).addOnFailureListener(e->fail(e.getMessage()));
@@ -252,12 +262,33 @@ public class CallActivity extends Activity {
         Map<String,Object> candidate=new HashMap<>();candidate.put("sdpMid",c.sdpMid);candidate.put("sdpMLineIndex",c.sdpMLineIndex);candidate.put("candidate",c.sdp);data.put("candidate",candidate);data.put("createdAt",FieldValue.serverTimestamp());
         db.collection("calls").document(callId).collection("candidates").add(data);
     }
+    private void toggleCallControls(){
+        if(callControls==null)return;
+        controlsVisible=!controlsVisible;
+        callControls.setVisibility(controlsVisible?View.VISIBLE:View.GONE);
+        if(status!=null)status.setVisibility(controlsVisible?View.VISIBLE:View.GONE);
+    }
+    private void startOngoingCallService(){
+        if(callId==null)return;
+        Intent intent=new Intent(this,CallOngoingService.class);
+        intent.setAction(CallOngoingService.ACTION_START);
+        intent.putExtra("callId",callId);
+        intent.putExtra("chatId",chatId);
+        intent.putExtra("remoteUid",remoteUid);
+        intent.putExtra("remoteName",remoteName);
+        intent.putExtra("mediaType",mediaType);
+        if(android.os.Build.VERSION.SDK_INT>=26)startForegroundService(intent);else startService(intent);
+    }
+    private void stopOngoingCallService(){
+        try{stopService(new Intent(this,CallOngoingService.class));}catch(Exception ignored){}
+    }
     private void hangup(String state){
         if(finishingCall)return;finishingCall=true;
         if(callId!=null)db.collection("calls").document(callId).update("status",state).addOnCompleteListener(t->cleanupAndFinish());
         else cleanupAndFinish();
     }
     private void cleanupAndFinish(){
+        stopOngoingCallService();
         if(finishingCall && isFinishing())return;
         finishingCall=true;
         if(callListener!=null)callListener.remove();if(candidateListener!=null)candidateListener.remove();
