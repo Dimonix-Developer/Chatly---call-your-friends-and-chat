@@ -111,7 +111,23 @@ public class CallActivity extends Activity {
         if(!mediaType.equals("video")){localView.setVisibility(View.GONE);remoteView.setVisibility(View.GONE);}else{audioAvatar.setVisibility(View.GONE);remoteCaption.setVisibility(View.GONE);}
         LinearLayout controls=new LinearLayout(this);callControls=controls;controls.setGravity(Gravity.CENTER);controls.setOrientation(LinearLayout.HORIZONTAL);root.addView(controls,new LinearLayout.LayoutParams(-1,dp(82)));
         muteButton=controlButton("Микрофон",0xff26364f);cameraButton=controlButton("Камера",0xff26364f);hangupButton=controlButton("Завершить",0xffe5484d);answerButton=controlButton("Ответить",0xff16845b);rejectButton=controlButton("Отклонить",0xffe5484d);
-        if(outgoing){controls.addView(muteButton);if(mediaType.equals("video"))controls.addView(cameraButton);controls.addView(hangupButton);}else{controls.addView(rejectButton);controls.addView(answerButton);muteButton.setVisibility(View.GONE);cameraButton.setVisibility(View.GONE);hangupButton.setVisibility(View.GONE);}
+        // Keep every control attached to the row. Incoming calls switch visibility after acceptance.
+        controls.addView(muteButton);
+        controls.addView(cameraButton);
+        controls.addView(hangupButton);
+        controls.addView(rejectButton);
+        controls.addView(answerButton);
+        if (!outgoing) {
+            muteButton.setVisibility(View.GONE);
+            cameraButton.setVisibility(View.GONE);
+            hangupButton.setVisibility(View.GONE);
+            rejectButton.setVisibility(View.VISIBLE);
+            answerButton.setVisibility(View.VISIBLE);
+        } else {
+            rejectButton.setVisibility(View.GONE);
+            answerButton.setVisibility(View.GONE);
+            cameraButton.setVisibility(mediaType.equals("video") ? View.VISIBLE : View.GONE);
+        }
         muteButton.setOnClickListener(v->{muted=!muted;if(localAudioTrack!=null)localAudioTrack.setEnabled(!muted);muteButton.setText(muted?"Включить звук":"Микрофон");});
         cameraButton.setOnClickListener(v->{cameraEnabled=!cameraEnabled;if(localVideoTrack!=null)localVideoTrack.setEnabled(cameraEnabled);cameraButton.setText(cameraEnabled?"Камера выкл.":"Включить камеру");});
         hangupButton.setOnClickListener(v->hangup("ended"));answerButton.setOnClickListener(v->{answerButton.setEnabled(false);answerIncoming();});rejectButton.setOnClickListener(v->hangup("rejected"));
@@ -224,7 +240,17 @@ public class CallActivity extends Activity {
             SessionDescription remote=new SessionDescription(SessionDescription.Type.OFFER,(String)offer.get("sdp"));
             peer.setRemoteDescription(new SimpleSdp(){public void onSetSuccess(){flushCandidates();peer.createAnswer(new SimpleSdp(){public void onCreateSuccess(SessionDescription answer){peer.setLocalDescription(new SimpleSdp(){public void onSetSuccess(){
                 Map<String,Object> update=new HashMap<>();update.put("answer",sdpMap(answer));update.put("status","accepted");
-                db.collection("calls").document(callId).update(update).addOnSuccessListener(v->{answerButton.setVisibility(View.GONE);rejectButton.setVisibility(View.GONE);muteButton.setVisibility(View.VISIBLE);if(mediaType.equals("video"))cameraButton.setVisibility(View.VISIBLE);hangupButton.setVisibility(View.VISIBLE);startOngoingCallService();watchCall();watchCandidates(remoteUid);status.setText("Подключаемся…");}).addOnFailureListener(e->fail(e.getMessage()));
+                db.collection("calls").document(callId).update(update).addOnSuccessListener(v->runOnUiThread(()->{
+                    answerButton.setVisibility(View.GONE);
+                    rejectButton.setVisibility(View.GONE);
+                    muteButton.setVisibility(View.VISIBLE);
+                    cameraButton.setVisibility(mediaType.equals("video") ? View.VISIBLE : View.GONE);
+                    hangupButton.setVisibility(View.VISIBLE);
+                    startOngoingCallService();
+                    watchCall();
+                    watchCandidates(remoteUid);
+                    status.setText("Подключаемся…");
+                })).addOnFailureListener(e->fail(e.getMessage()));
             }public void onSetFailure(String e){fail(e);}},answer);}public void onCreateFailure(String e){fail(e);}},new MediaConstraints());}public void onSetFailure(String e){fail(e);}},remote);
             watchCandidates(remoteUid);
         }).addOnFailureListener(e->fail(e.getMessage()));
