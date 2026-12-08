@@ -1,0 +1,83 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function chatHasMembers(chatId, firstUid, secondUid) {
+      let chat = get(/databases/$(database)/documents/chats/$(chatId));
+      return chat.exists()
+        && chat.data.members is list
+        && chat.data.members.hasAll([firstUid, secondUid]);
+    }
+
+    function isCallParticipant(callData) {
+      return signedIn()
+        && (request.auth.uid == callData.callerUid
+          || request.auth.uid == callData.calleeUid);
+    }
+
+    match /calls/{callId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'callerUid', 'calleeUid', 'chatId', 'mediaType',
+          'status', 'offer', 'createdAt'
+        ])
+        && request.resource.data.callerUid == request.auth.uid
+        && request.resource.data.calleeUid is string
+        && request.resource.data.calleeUid != request.auth.uid
+        && request.resource.data.chatId is string
+        && request.resource.data.mediaType in ['audio', 'video']
+        && request.resource.data.status == 'ringing'
+        && request.resource.data.offer is map
+        && chatHasMembers(
+          request.resource.data.chatId,
+          request.auth.uid,
+          request.resource.data.calleeUid
+        );
+
+      allow get, list: if isCallParticipant(resource.data);
+
+      allow update: if isCallParticipant(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['answer', 'status'])
+        && (
+          (
+            request.auth.uid == resource.data.calleeUid
+            && request.resource.data.status in ['accepted', 'rejected']
+            && (
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['answer'])
+              || request.resource.data.answer is map
+            )
+          )
+          ||
+          (
+            request.auth.uid == resource.data.callerUid
+            && request.resource.data.status == 'ended'
+          )
+          ||
+          (
+            request.auth.uid == resource.data.calleeUid
+            && request.resource.data.status == 'ended'
+          )
+        );
+
+      allow delete: if false;
+
+      match /candidates/{candidateId} {
+        function parentCall() {
+          return get(/databases/$(database)/documents/calls/$(callId)).data;
+        }
+        allow get, list: if isCallParticipant(parentCall());
+        allow create: if isCallParticipant(parentCall())
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.candidate is map
+          && request.resource.data.candidate.candidate is string
+          && request.resource.data.candidate.sdpMid is string
+          && request.resource.data.candidate.sdpMLineIndex is int;
+        allow update, delete: if false;
+      }
+    }
+  }
+}
