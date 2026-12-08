@@ -86,12 +86,17 @@ public class CallOngoingService extends Service {
         }
 
         Notification notification = builder.build();
-        if (Build.VERSION.SDK_INT >= 29) {
-            int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
-            if ("video".equals(mediaType)) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
-            startForeground(NOTIFICATION_ID, notification, type);
-        } else {
-            startForeground(NOTIFICATION_ID, notification);
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+                if ("video".equals(mediaType)) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
+                startForeground(NOTIFICATION_ID, notification, type);
+            } else {
+                startForeground(NOTIFICATION_ID, notification);
+            }
+        } catch (RuntimeException foregroundError) {
+            android.util.Log.w("ChatlyCall", "Foreground call notification unavailable; leaving call UI running", foregroundError);
+            stopSelf();
         }
         return START_NOT_STICKY;
     }
