@@ -9,6 +9,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import com.google.firebase.FirebaseApp;
+import com.google.firebase.Timestamp;
 import com.google.firebase.FirebaseOptions;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
