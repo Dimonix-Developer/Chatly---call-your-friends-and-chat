@@ -82,7 +82,7 @@ public class CallOngoingService extends Service {
 
         if (Build.VERSION.SDK_INT >= 31) {
             Person person = new Person.Builder().setName(displayName).setImportant(true).build();
-            builder.setStyle(Notification.CallStyle.forOngoingCall(person, endPending, openPending));
+            builder.setStyle(Notification.CallStyle.forOngoingCall(person, endPending));
         }
 
         Notification notification = builder.build();
