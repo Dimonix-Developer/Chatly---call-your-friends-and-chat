@@ -8,7 +8,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
-import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.FirebaseApp;\nimport com.google.firebase.FirebaseOptions;\nimport com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.*;
 import java.util.*;
@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
     LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
     void pad(View v,int a,int b,int c,int d){v.setPadding(dp(a),dp(b),dp(c),dp(d));}
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);auth=FirebaseAuth.getInstance();db=FirebaseFirestore.getInstance();if(auth.getCurrentUser()==null)showLogin();else showChats();}
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);FirebaseOptions options=new FirebaseOptions.Builder().setApiKey("AIzaSyD3Er2iVYH6G5vj3YdF6Cj34EJXIXyEiiU").setApplicationId("1:1080401916394:web:a7fb0c1c5807d0744c8293").setProjectId("chatly-19613").setStorageBucket("chatly-19613.firebasestorage.app").build();if(FirebaseApp.getApps(this).isEmpty())FirebaseApp.initializeApp(this,options);auth=FirebaseAuth.getInstance();db=FirebaseFirestore.getInstance();if(auth.getCurrentUser()==null)showLogin();else showChats();}
     private void base(){root=column();root.setBackgroundColor(bg);setContentView(root);}
     private void showLogin(){
         base();LinearLayout wrap=column();pad(wrap,24,24,24,24);wrap.setGravity(Gravity.CENTER_VERTICAL);
