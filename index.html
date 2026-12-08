@@ -745,17 +745,17 @@ function stopIncomingChats(){
 function refreshIncomingChatItem(chatId){
   const state=incomingChatStates.get(chatId);if(!state)return;
   const messages=state.messages||[];
-  const incoming=messages.filter(m=>m.uid!==auth.currentUser?.uid);
-  if(!incoming.length){
+  if(!messages.length){
     incomingChatItems=incomingChatItems.filter(x=>x.chatId!==chatId);
     renderRecent();return;
   }
+  const incoming=messages.filter(m=>m.uid!==auth.currentUser?.uid);
   const readAt=state.chatData?.lastReadBy?.[auth.currentUser.uid]?.toMillis?.()||0;
   const unread=incoming.filter(m=>{
     const created=m.createdAt?.toMillis?.();
     return !readAt || !created || created>readAt;
   }).length;
-  const item={uid:state.otherUid,username:state.username||"пользователь",unreadCount:unread,hasIncoming:true,chatId};
+  const item={uid:state.otherUid,username:state.username||"пользователь",unreadCount:unread,hasIncoming:incoming.length>0,hasChat:true,chatId};
   incomingChatItems=[item,...incomingChatItems.filter(x=>x.chatId!==chatId)];
   renderRecent();
 }
@@ -841,11 +841,11 @@ async function renderRecent(){
     try{
       const snap=await getDoc(doc(db,"users",item.uid));if(version!==recentVersion)return;
       const username=snap.exists()?(snap.data().username||item.username):item.username;
-      const subtitle=item.hasIncoming?(item.unreadCount>0?"Непрочитанных сообщений: "+item.unreadCount:"Входящие сообщения"):"Недавно искал";
+      const subtitle=item.hasChat?(item.unreadCount>0?"Непрочитанных сообщений: "+item.unreadCount:"Переписка"): "Недавно искал";
       addUserRow(list,username,item.uid,subtitle,snap.exists()?snap.data():{},item.unreadCount||0);
     }catch{
       if(version!==recentVersion)return;
-      const subtitle=item.hasIncoming?(item.unreadCount>0?"Непрочитанных сообщений: "+item.unreadCount:"Входящие сообщения"):"Недавно искал";
+      const subtitle=item.hasChat?(item.unreadCount>0?"Непрочитанных сообщений: "+item.unreadCount:"Переписка"): "Недавно искал";
       addUserRow(list,item.username,item.uid,subtitle,{},item.unreadCount||0);
     }
   }
