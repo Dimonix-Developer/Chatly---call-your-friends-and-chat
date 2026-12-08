@@ -290,6 +290,16 @@ public class CallActivity extends Activity {
         Map<String,Object> candidate=new HashMap<>();candidate.put("sdpMid",c.sdpMid);candidate.put("sdpMLineIndex",c.sdpMLineIndex);candidate.put("candidate",c.sdp);data.put("candidate",candidate);data.put("createdAt",FieldValue.serverTimestamp());
         db.collection("calls").document(callId).collection("candidates").add(data);
     }
+    private void openMessages(){
+        if(chatId==null||chatId.isEmpty()){
+            toast("Не удалось открыть переписку: ID чата отсутствует.");
+            return;
+        }
+        Intent intent=new Intent(this,MainActivity.class);
+        intent.putExtra("openChatId",chatId);
+        startActivity(intent);
+    }
+
     private void toggleCallControls(){
         if(callControls==null)return;
         controlsVisible=!controlsVisible;
