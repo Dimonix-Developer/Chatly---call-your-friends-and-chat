@@ -49,14 +49,10 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
-        FirebaseOptions options=new FirebaseOptions.Builder()
-            .setApiKey("AIzaSyD3Er2iVYH6G5vj3YdF6Cj34EJXIXyEiiU")
-            .setApplicationId("1:1080401916394:web:a7fb0c1c5807d0744c8293")
-            .setProjectId("chatly-19613")
-            .setStorageBucket("chatly-19613.firebasestorage.app").build();
-        if(FirebaseApp.getApps(this).isEmpty())FirebaseApp.initializeApp(this,options);
+        if(FirebaseApp.getApps(this).isEmpty())FirebaseApp.initializeApp(this);
+        PushNotifications.ensurePermission(this);
         auth=FirebaseAuth.getInstance();db=FirebaseFirestore.getInstance();
-        if(auth.getCurrentUser()==null)showLogin();else showChats();
+        if(auth.getCurrentUser()==null)showLogin();else { PushNotifications.registerToken(); showChats(); }
     }
     private void base(){
         root=column();root.setBackgroundColor(bg);setContentView(root);
@@ -95,6 +91,7 @@ public class MainActivity extends Activity {
             auth.signInWithEmailAndPassword(e,p).addOnCompleteListener(task->{
                 login.setEnabled(true);
                 if(task.isSuccessful()){
+                    PushNotifications.registerToken();
                     toast("Вход выполнен");
                     showChats();
                 }else{
