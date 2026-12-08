@@ -4,13 +4,15 @@ This is an alternative to deploying Firebase Cloud Functions. GitHub Actions che
 
 ## One-time setup
 
-1. Open Firebase Console for project `chatly-19613`.
-2. Open **Project settings → Service accounts** and generate a private key for the Firebase Admin SDK. Keep the downloaded JSON private.
-3. In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret**.
-4. Set the secret name to exactly `FIREBASE_SERVICE_ACCOUNT`.
-5. Paste the complete contents of the downloaded JSON file into the secret value and save it.
+1. Open Google Cloud Console and select project `chatly-19613`.
+2. Open **IAM & Admin → Service Accounts → Create service account**. Give it a name such as `chatly-push-sender`.
+3. Grant only these roles: **Cloud Datastore User** (`roles/datastore.user`) and **Firebase Cloud Messaging Admin** (`roles/firebasecloudmessaging.admin`).
+4. Open the new service account, go to **Keys → Add key → Create new key → JSON**, and save the downloaded file privately.
+5. In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret**.
+6. Set the secret name to exactly `FIREBASE_SERVICE_ACCOUNT`.
+7. Paste the complete contents of the downloaded JSON file into the secret value and save it.
 
-Do not upload the JSON key to the repository, send it in chat, or put it in the APK. Anyone with this private key can administer the Firebase project. If it is ever exposed, revoke it immediately in Google Cloud IAM.
+Do not upload the JSON key to the repository, send it in chat, or put it in the APK. This key grants access to Firestore data and permission to send FCM notifications; keep it private. If it is ever exposed, revoke it immediately in Google Cloud IAM.
 
 ## Start the first check
 
