@@ -10,6 +10,6 @@ The app loads Chatly from the official hosted site, so the existing account and 
 
 ## Build
 
-The GitHub Actions workflow builds a debug APK. Download the `Chatly-debug-apk` artifact from the workflow run.
+The GitHub Actions workflow builds a debug APK automatically when files in `android-app/` change, or when started manually. Download the `Chatly-debug-apk` artifact from the successful workflow run under Actions.
 
 Note: Firebase/Chatly ID sign-in flows that rely on browser popups may need a native OAuth/deep-link adjustment if they do not work inside Android WebView.
