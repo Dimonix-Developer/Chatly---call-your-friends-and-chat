@@ -259,9 +259,75 @@ public class MainActivity extends Activity {
     private void pickMedia(boolean video){Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType(video?"video/*":"image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(Intent.createChooser(i,video?"Выбрать видео":"Выбрать фотографию"),video?PICK_VIDEO:PICK_IMAGE);}
     private void takePhoto(){try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),CAPTURE_IMAGE);}catch(Exception e){toast("Камера недоступна: "+e.getLocalizedMessage());}}
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(resultCode!=RESULT_OK||data==null)return;try{if(requestCode==PICK_AVATAR){uploadAvatar(data.getData());return;}if(requestCode==CAPTURE_IMAGE){Bitmap bitmap=(Bitmap)data.getExtras().get("data");if(bitmap==null){toast("Камера не вернула фото");return;}File f=File.createTempFile("chatly-camera-",".jpg",getCacheDir());FileOutputStream out=new FileOutputStream(f);bitmap.compress(Bitmap.CompressFormat.JPEG,90,out);out.close();uploadMedia(Uri.fromFile(f),false);}else if(requestCode==PICK_IMAGE)uploadMedia(data.getData(),false);else if(requestCode==PICK_VIDEO)uploadMedia(data.getData(),true);}catch(Exception e){toast("Не удалось обработать файл: "+e.getLocalizedMessage());}}
-    private void uploadAvatar(Uri uri){if(uri==null||auth.getCurrentUser()==null)return;toast("Загружаем аватарку…");new Thread(()->{HttpURLConnection c=null;try{String boundary="----ChatlyAvatar"+System.currentTimeMillis();c=(HttpURLConnection)new URL("https://api.cloudinary.com/v1_1/how79nbz/image/upload").openConnection();c.setRequestMethod("POST");c.setDoOutput(true);c.setConnectTimeout(20000);c.setReadTimeout(60000);c.setRequestProperty("Content-Type","multipart/form-data; boundary="+boundary);DataOutputStream o=new DataOutputStream(c.getOutputStream());writePart(o,boundary,"upload_preset","ml_default");writePart(o,boundary,"folder","chatly/avatars/"+auth.getUid());String mime=getContentResolver().getType(uri);if(mime==null)mime="image/jpeg";o.writeBytes("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"avatar.jpg\"\r\nContent-Type: "+mime+"\r\n\r\n"); name=\\\"file\\\"; filename=\\\"avatar.jpg\\\"\\r\\nContent-Type: "+mime+"\\r\\n\\r\\n");InputStream in=getContentResolver().openInputStream(uri);byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)o.write(buf,0,n);in.close();o.writeBytes("\\r\\n--"+boundary+"--\\r\\n");o.flush();o.close();int code=c.getResponseCode();InputStream response=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream bytes=new ByteArrayOutputStream();while((n=response.read(buf))!=-1)bytes.write(buf,0,n);response.close();JSONObject json=new JSONObject(bytes.toString("UTF-8"));if(code<200||code>=300)throw new Exception(json.optJSONObject("error")!=null?json.optJSONObject("error").optString("message"):"Cloudinary error "+code);String url=json.optString("secure_url");if(url.isEmpty())throw new Exception("Cloudinary не вернул ссылку");db.collection("users").document(auth.getUid()).update("photoURL",url).addOnSuccessListener(v->toast("Аватарка обновлена")).addOnFailureListener(e->toast("Фото загружено, но профиль не обновлён: "+friendlyError(e)));}catch(Exception e){runOnUiThread(()->toast("Ошибка аватарки: "+friendlyError(e)));}finally{if(c!=null)c.disconnect();}}).start();}
+    private void uploadAvatar(Uri uri){
+        if(uri==null||auth.getCurrentUser()==null)return;
+        final String uid=auth.getUid();toast("Загружаем аватарку…");
+        new Thread(()->{
+            HttpURLConnection c=null;
+            try{
+                String boundary="----ChatlyAvatar"+System.currentTimeMillis();
+                c=(HttpURLConnection)new URL("https://api.cloudinary.com/v1_1/how79nbz/image/upload").openConnection();
+                c.setRequestMethod("POST");c.setDoOutput(true);c.setConnectTimeout(20000);c.setReadTimeout(60000);
+                c.setRequestProperty("Content-Type","multipart/form-data; boundary="+boundary);
+                DataOutputStream out=new DataOutputStream(c.getOutputStream());
+                writePart(out,boundary,"upload_preset","ml_default");
+                writePart(out,boundary,"folder","chatly/avatars/"+uid);
+                String mime=getContentResolver().getType(uri);if(mime==null)mime="image/jpeg";
+                out.writeBytes("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"avatar.jpg\"\r\nContent-Type: "+mime+"\r\n\r\n");
+                InputStream in=getContentResolver().openInputStream(uri);byte[] buf=new byte[8192];int n;
+                while((n=in.read(buf))!=-1)out.write(buf,0,n);in.close();
+                out.writeBytes("\r\n--"+boundary+"--\r\n");out.flush();out.close();
+                int code=c.getResponseCode();InputStream response=code>=200&&code<300?c.getInputStream():c.getErrorStream();
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream();while((n=response.read(buf))!=-1)bytes.write(buf,0,n);response.close();
+                JSONObject json=new JSONObject(bytes.toString("UTF-8"));
+                if(code<200||code>=300)throw new Exception(json.optJSONObject("error")!=null?json.optJSONObject("error").optString("message"):"Cloudinary error "+code);
+                String url=json.optString("secure_url");if(url.isEmpty())throw new Exception("Cloudinary не вернул ссылку");
+                db.collection("users").document(uid).update("photoURL",url)
+                    .addOnSuccessListener(v->{toast("Аватарка обновлена");showProfile();})
+                    .addOnFailureListener(e->toast("Фото загружено, но профиль не обновлён: "+friendlyError(e)));
+            }catch(Exception e){runOnUiThread(()->toast("Ошибка аватарки: "+friendlyError(e)));}
+            finally{if(c!=null)c.disconnect();}
+        }).start();
+    }
 
-    private void uploadMedia(Uri uri,boolean video){if(uri==null||activeChatId==null)return;final String chatIdForUpload=activeChatId;final String uidForUpload=auth.getUid();toast(video?"Загружаем видео…":"Загружаем фото…");new Thread(()->{HttpURLConnection conn=null;try{String boundary="----ChatlyBoundary"+System.currentTimeMillis();String endpoint="https://api.cloudinary.com/v1_1/how79nbz/"+(video?"video":"image")+"/upload";conn=(HttpURLConnection)new URL(endpoint).openConnection();conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setConnectTimeout(20000);conn.setReadTimeout(60000);conn.setRequestProperty("Content-Type","multipart/form-data; boundary="+boundary);DataOutputStream out=new DataOutputStream(conn.getOutputStream());writePart(out,boundary,"upload_preset","ml_default");writePart(out,boundary,"folder","chatly/"+chatIdForUpload+"/"+uidForUpload);String mime=getContentResolver().getType(uri);if(mime==null)mime=video?"video/mp4":"image/jpeg";out.writeBytes("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"upload."+(video?"mp4":"jpg")+"\"\r\nContent-Type: "+mime+"\r\n\r\n"); name=\\\"file\\\"; filename=\\\"upload."+(video?"mp4":"jpg")+"\\\"\r\nContent-Type: "+mime+"\r\n\r\n");InputStream in=getContentResolver().openInputStream(uri);byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);in.close();out.writeBytes("\r\n--"+boundary+"--\r\n");out.flush();out.close();int code=conn.getResponseCode();InputStream response=code>=200&&code<300?conn.getInputStream():conn.getErrorStream();ByteArrayOutputStream bytes=new ByteArrayOutputStream();while((n=response.read(buf))!=-1)bytes.write(buf,0,n);response.close();JSONObject json=new JSONObject(bytes.toString("UTF-8"));if(code<200||code>=300)throw new Exception(json.optJSONObject("error")!=null?json.optJSONObject("error").optString("message"):"Cloudinary error "+code);String url=json.optString("secure_url"),publicId=json.optString("public_id");if(url.isEmpty())throw new Exception("Cloudinary не вернул ссылку");Map<String,Object> msg=new HashMap<>();msg.put("type","image");msg.put("imageUrl",url);msg.put("imagePath",publicId);msg.put("uid",uidForUpload);msg.put("effect",selectedEffect);msg.put("expiresAt",selectedExpiry>0?new Timestamp(new Date(System.currentTimeMillis()+selectedExpiry*1000L)):null);msg.put("createdAt",FieldValue.serverTimestamp());db.collection("chats").document(chatIdForUpload).collection("messages").add(msg).addOnSuccessListener(x->{db.collection("chats").document(chatIdForUpload).update("lastMessage",video?"🎬 Видео":"📷 Фото","lastSenderUid",uidForUpload,"lastMessageAt",FieldValue.serverTimestamp());toast(video?"Видео отправлено":"Фото отправлено");}).addOnFailureListener(e->toast("Файл загружен, но сообщение не отправлено: "+e.getLocalizedMessage()));}catch(Exception e){runOnUiThread(()->toast("Ошибка загрузки: "+e.getLocalizedMessage()));}finally{if(conn!=null)conn.disconnect();}}).start();}
+    private void uploadMedia(Uri uri,boolean video){
+        if(uri==null||activeChatId==null)return;
+        final String chatIdForUpload=activeChatId,uidForUpload=auth.getUid();
+        final String effect=selectedEffect;final long expiry=selectedExpiry;
+        toast(video?"Загружаем видео…":"Загружаем фото…");
+        new Thread(()->{
+            HttpURLConnection conn=null;
+            try{
+                String boundary="----ChatlyBoundary"+System.currentTimeMillis();
+                String endpoint="https://api.cloudinary.com/v1_1/how79nbz/"+(video?"video":"image")+"/upload";
+                conn=(HttpURLConnection)new URL(endpoint).openConnection();
+                conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setConnectTimeout(20000);conn.setReadTimeout(60000);
+                conn.setRequestProperty("Content-Type","multipart/form-data; boundary="+boundary);
+                DataOutputStream out=new DataOutputStream(conn.getOutputStream());
+                writePart(out,boundary,"upload_preset","ml_default");
+                writePart(out,boundary,"folder","chatly/"+chatIdForUpload+"/"+uidForUpload);
+                String mime=getContentResolver().getType(uri);if(mime==null)mime=video?"video/mp4":"image/jpeg";
+                out.writeBytes("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"upload."+(video?"mp4":"jpg")+"\"\r\nContent-Type: "+mime+"\r\n\r\n");
+                InputStream in=getContentResolver().openInputStream(uri);byte[] buf=new byte[8192];int n;
+                while((n=in.read(buf))!=-1)out.write(buf,0,n);in.close();
+                out.writeBytes("\r\n--"+boundary+"--\r\n");out.flush();out.close();
+                int code=conn.getResponseCode();InputStream response=code>=200&&code<300?conn.getInputStream():conn.getErrorStream();
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream();while((n=response.read(buf))!=-1)bytes.write(buf,0,n);response.close();
+                JSONObject json=new JSONObject(bytes.toString("UTF-8"));
+                if(code<200||code>=300)throw new Exception(json.optJSONObject("error")!=null?json.optJSONObject("error").optString("message"):"Cloudinary error "+code);
+                String url=json.optString("secure_url"),publicId=json.optString("public_id");
+                if(url.isEmpty())throw new Exception("Cloudinary не вернул ссылку");
+                Map<String,Object> msg=new HashMap<>();msg.put("type","image");msg.put("imageUrl",url);msg.put("imagePath",publicId);
+                msg.put("uid",uidForUpload);msg.put("effect",effect);msg.put("expiresAt",expiry>0?new Timestamp(new Date(System.currentTimeMillis()+expiry*1000L)):null);
+                msg.put("createdAt",FieldValue.serverTimestamp());
+                db.collection("chats").document(chatIdForUpload).collection("messages").add(msg)
+                    .addOnSuccessListener(x->{db.collection("chats").document(chatIdForUpload).update("lastMessage",video?"🎬 Видео":"📷 Фото","lastSenderUid",uidForUpload,"lastMessageAt",FieldValue.serverTimestamp());toast(video?"Видео отправлено":"Фото отправлено");})
+                    .addOnFailureListener(e->toast("Файл загружен, но сообщение не отправлено: "+friendlyError(e)));
+            }catch(Exception e){runOnUiThread(()->toast("Ошибка загрузки: "+friendlyError(e)));}
+            finally{if(conn!=null)conn.disconnect();}
+        }).start();
+    }
+
     private void writePart(DataOutputStream out,String boundary,String name,String value)throws IOException{out.writeBytes("--"+boundary+"\r\nContent-Disposition: form-data; name=\""+name+"\"\r\n\r\n"+value+"\r\n");}
 
     private void sendMessage(){
