@@ -41,6 +41,7 @@ public class CallActivity extends Activity {
     private org.webrtc.MediaStream localStream;
     private ListenerRegistration callListener, candidateListener;
     private final List<IceCandidate> pendingCandidates = new ArrayList<>();
+    private final List<IceCandidate> pendingLocalCandidates = new ArrayList<>();
     private TextView status, title;
     private Button muteButton, cameraButton, hangupButton, answerButton, rejectButton;
     private boolean initialized=false;
@@ -178,7 +179,7 @@ public class CallActivity extends Activity {
             public void onCreateSuccess(SessionDescription offer){
                 peer.setLocalDescription(new SimpleSdp(){public void onSetSuccess(){
                     Map<String,Object> data=new HashMap<>();data.put("callerUid",auth.getUid());data.put("calleeUid",remoteUid);data.put("chatId",chatId);data.put("mediaType",mediaType);data.put("status","ringing");data.put("offer",sdpMap(offer));data.put("createdAt",FieldValue.serverTimestamp());
-                    db.collection("calls").add(data).addOnSuccessListener(ref->{callId=ref.getId();watchCall();watchCandidates(remoteUid);status.setText("Ожидаем ответа…");}).addOnFailureListener(e->fail("Не удалось создать звонок: "+e.getMessage()));
+                    db.collection("calls").add(data).addOnSuccessListener(ref->{callId=ref.getId();for(IceCandidate candidate:new ArrayList<>(pendingLocalCandidates))publishCandidate(candidate);pendingLocalCandidates.clear();watchCall();watchCandidates(remoteUid);status.setText("Ожидаем ответа…");}).addOnFailureListener(e->fail("Не удалось создать звонок: "+e.getMessage()));
                 }public void onSetFailure(String e){fail(e);}},offer);
             }
             public void onCreateFailure(String e){fail(e);}
@@ -239,7 +240,8 @@ public class CallActivity extends Activity {
     }
     private void flushCandidates(){if(peer==null||peer.getRemoteDescription()==null)return;for(IceCandidate c:new ArrayList<>(pendingCandidates))peer.addIceCandidate(c);pendingCandidates.clear();}
     private void publishCandidate(IceCandidate c){
-        if(callId==null||auth.getCurrentUser()==null)return;
+        if(callId==null){pendingLocalCandidates.add(c);return;}
+        if(auth.getCurrentUser()==null)return;
         Map<String,Object> data=new HashMap<>();data.put("senderUid",auth.getUid());
         Map<String,Object> candidate=new HashMap<>();candidate.put("sdpMid",c.sdpMid);candidate.put("sdpMLineIndex",c.sdpMLineIndex);candidate.put("candidate",c.sdp);data.put("candidate",candidate);data.put("createdAt",FieldValue.serverTimestamp());
         db.collection("calls").document(callId).collection("candidates").add(data);
