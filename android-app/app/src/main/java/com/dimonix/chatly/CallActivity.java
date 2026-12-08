@@ -277,6 +277,7 @@ public class CallActivity extends Activity {
         intent.putExtra("remoteUid",remoteUid);
         intent.putExtra("remoteName",remoteName);
         intent.putExtra("mediaType",mediaType);
+        intent.putExtra("outgoing",outgoing);
         if(android.os.Build.VERSION.SDK_INT>=26)startForegroundService(intent);else startService(intent);
     }
     private void stopOngoingCallService(){
