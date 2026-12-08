@@ -113,8 +113,11 @@
       <button id="muteCall" type="button" hidden>🔇 Выключить микрофон</button>
       <button id="hangupCall" type="button" hidden>Завершить</button>
     </div>
-    <div id="callHint">Для звонка разрешите доступ к микрофону.</div>
+    <div id="callHint">Для звонка разрешите доступ к микрофону и камере при видеозвонке.</div>
+    <video id="remoteVideo" autoplay playsinline></video>
+    <video id="localVideo" autoplay muted playsinline></video>
     <audio id="remoteAudio" autoplay playsinline></audio>
+    <button id="toggleCamera" type="button" hidden>📷 Выключить камеру</button>
   </section>
 
   <main id="messages"><div class="empty">Загрузка сообщений…</div></main>
@@ -264,6 +267,10 @@
     const hangupCallBtn = $("hangupCall");
 
     const remoteAudio = $("remoteAudio");
+    const remoteVideo = $("remoteVideo");
+    const localVideo = $("localVideo");
+    const toggleCameraBtn = $("toggleCamera");
+    let mediaType = "audio";
     const imageViewer = $("imageViewer");
     const imageViewerPhoto = $("imageViewerPhoto");
     const closeImageViewerBtn = $("closeImageViewer");
@@ -1127,6 +1134,7 @@
 
       muteCallBtn.hidden = mode !== "active";
       hangupCallBtn.hidden = mode === "hidden";
+      toggleCameraBtn.hidden = mode !== "active" || mediaType !== "video";
 
       callButton.disabled = mode !== "hidden" || accessBlocked || ownBlockedFeatures.includes("calls");
     }
@@ -1162,8 +1170,11 @@
       }
 
       remoteAudio.srcObject = null;
+      remoteVideo.srcObject = null;
+      localVideo.srcObject = null;
       queuedRemoteCandidates = [];
       muted = false;
+      toggleCameraBtn.textContent = "📷 Выключить камеру";
 
       muteCallBtn.textContent = "🔇 Выключить микрофон";
     }
@@ -1176,13 +1187,14 @@
 
       setCallButtons("hidden");
 
-      callTitle.textContent = "Голосовой звонок";
+      callTitle.textContent = "Звонок Chatly";
 
       callHint.textContent =
         message || "Для звонка разрешите доступ к микрофону.";
     }
 
-    async function setupPeer() {
+    async function setupPeer(type = "audio") {
+      mediaType = type === "video" ? "video" : "audio";
       if (accessBlocked) {
         throw new Error("Звонки недоступны: аккаунт заблокирован.");
       }
@@ -1195,8 +1207,12 @@
 
       localStream = await navigator.mediaDevices.getUserMedia({
         audio: true,
-        video: false
+        video: mediaType === "video" ? { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } : false
       });
+      if (mediaType === "video") {
+        localVideo.srcObject = localStream;
+        localVideo.play().catch(() => {});
+      }
 
       peer = new RTCPeerConnection(rtcConfig);
 
@@ -1205,19 +1221,17 @@
       });
 
       peer.ontrack = event => {
-        if (event.streams && event.streams[0]) {
-          remoteAudio.srcObject = event.streams[0];
-        } else {
-          const stream = remoteAudio.srcObject || new MediaStream();
-
-          stream.addTrack(event.track);
-          remoteAudio.srcObject = stream;
+        const stream = event.streams && event.streams[0] ? event.streams[0] : new MediaStream([event.track]);
+        if (event.track.kind === "video" || stream.getVideoTracks().length) {
+          remoteVideo.srcObject = stream;
+          remoteVideo.play().catch(() => {});
         }
-
-        remoteAudio.play().catch(() => {
-          callHint.textContent =
-            "Нажмите на экран, чтобы включить звук.";
-        });
+        if (event.track.kind === "audio" || stream.getAudioTracks().length) {
+          remoteAudio.srcObject = stream;
+          remoteAudio.play().catch(() => {
+            callHint.textContent = "Нажмите на экран, чтобы включить звук.";
+          });
+        }
       };
 
       peer.onconnectionstatechange = () => {
@@ -1333,7 +1347,8 @@
       notice("");
 
       try {
-        const callPeer = await setupPeer();
+        mediaType = window.confirm("Начать видеозвонок? Нажмите «Отмена», чтобы позвонить без видео.") ? "video" : "audio";
+        const callPeer = await setupPeer(mediaType);
 
         if (accessBlocked) {
           throw new Error("Аккаунт заблокирован.");
@@ -1345,6 +1360,7 @@
           callerUid: currentUser.uid,
           calleeUid: targetUid,
           chatId,
+          mediaType,
           status: "ringing",
           offer: {
             type: offer.type,
@@ -1364,7 +1380,7 @@
         setCallButtons("active");
 
         callTitle.textContent =
-          "Звоним: " + (targetUser?.username || "собеседнику");
+          (mediaType === "video" ? "Видеозвонок: " : "Аудиозвонок: ") + (targetUser?.username || "собеседнику");
 
         callHint.textContent = "Ожидаем ответа…";
 
@@ -1434,7 +1450,8 @@
           throw new Error("Этот звонок уже завершён.");
         }
 
-        await setupPeer();
+        mediaType = data.mediaType === "video" ? "video" : "audio";
+        await setupPeer(mediaType);
 
         await peer.setRemoteDescription(
           new RTCSessionDescription(data.offer)
@@ -1462,7 +1479,7 @@
         setCallButtons("active");
 
         callTitle.textContent =
-          "Разговор с " + (targetUser?.username || "собеседником");
+          (mediaType === "video" ? "Видеозвонок с " : "Аудиозвонок с ") + (targetUser?.username || "собеседником");
 
         callHint.textContent = "Подключаем звук…";
 
@@ -1615,6 +1632,14 @@
     acceptCallBtn.addEventListener("click", acceptCall);
     rejectCallBtn.addEventListener("click", rejectCall);
     hangupCallBtn.addEventListener("click", hangupCall);
+
+    toggleCameraBtn.addEventListener("click", () => {
+      if (!localStream || mediaType !== "video") return;
+      const track = localStream.getVideoTracks()[0];
+      if (!track) return;
+      track.enabled = !track.enabled;
+      toggleCameraBtn.textContent = track.enabled ? "📷 Выключить камеру" : "📷 Включить камеру";
+    });
 
     muteCallBtn.addEventListener("click", () => {
       if (!localStream || accessBlocked) return;
