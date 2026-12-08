@@ -250,6 +250,8 @@ public class CallActivity extends Activity {
         else cleanupAndFinish();
     }
     private void cleanupAndFinish(){
+        if(finishingCall && isFinishing())return;
+        finishingCall=true;
         if(callListener!=null)callListener.remove();if(candidateListener!=null)candidateListener.remove();
         try{if(capturer!=null)capturer.stopCapture();}catch(Exception ignored){}
         if(capturer!=null){capturer.dispose();capturer=null;}
