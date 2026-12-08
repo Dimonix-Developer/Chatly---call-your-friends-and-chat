@@ -27,7 +27,7 @@ import com.google.firebase.firestore.*;
 import java.util.*;
 
 public class MainActivity extends Activity {
-    private final int bg=0xff090818,panel=0xff17132f,purple=0xff7838ff,muted=0xffaaa0d0;
+    private final int bg=0xfff0f2f5,panel=0xffffffff,purple=0xff0077ff,muted=0xff818c99,textPrimary=0xff222222;
     private FirebaseAuth auth; private FirebaseFirestore db;
     private ListenerRegistration chatsListener,messagesListener;
     private LinearLayout root,body,toolbar; private String activeChatId,activeName;
@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
 
     int dp(float x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
     GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
-    TextView text(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);v.setGravity(Gravity.CENTER_VERTICAL);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
+    TextView text(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color==Color.WHITE?textPrimary:color);v.setGravity(Gravity.CENTER_VERTICAL);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
     LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
     void pad(View v,int a,int b,int c,int d){v.setPadding(dp(a),dp(b),dp(c),dp(d));}
@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
         TextView note=text("Войди с теми же данными, которые используешь в Chatly ID.",15,Color.WHITE,false);
         note.setPadding(0,dp(22),0,dp(22));wrap.addView(note);
         emailInput=new EditText(this);emailInput.setSingleLine(true);emailInput.setHint("Email аккаунта Chatly ID");
-        emailInput.setTextColor(-1);emailInput.setHintTextColor(muted);emailInput.setInputType(33);
+        emailInput.setTextColor(0xff222222);emailInput.setHintTextColor(muted);emailInput.setInputType(33);
         emailInput.setBackground(shape(panel,14));pad(emailInput,15,0,15,0);
         LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,dp(54));ep.bottomMargin=dp(12);wrap.addView(emailInput,ep);
         passwordInput=new EditText(this);passwordInput.setSingleLine(true);passwordInput.setHint("Пароль");
@@ -108,11 +108,11 @@ public class MainActivity extends Activity {
     private void header(String title,boolean back){
         toolbar=row();pad(toolbar,12,8,12,8);toolbar.setBackgroundColor(panel);
         if(back){
-            TextView b=text("‹",32,-1,true);b.setGravity(Gravity.CENTER);
+            TextView b=text("‹",32,0xff0077ff,true);b.setGravity(Gravity.CENTER);
             toolbar.addView(b,new LinearLayout.LayoutParams(dp(42),dp(48)));
             b.setOnClickListener(v->showChats());
         }
-        TextView name=text(title,19,-1,true);
+        TextView name=text(title,19,0xff222222,true);
         toolbar.addView(name,new LinearLayout.LayoutParams(0,dp(48),1));
         if(activeChatId!=null){Button call=button("📞");call.setTextSize(17);call.setBackground(shape(0xff39304f,50));toolbar.addView(call,new LinearLayout.LayoutParams(dp(42),dp(42)));call.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Голосовой звонок").setMessage("Голосовые звонки пока не подключены к Android-клиенту. Они доступны в веб-версии Chatly.").setPositiveButton("Понятно",null).show());}
         Button menu=button("⋮");menu.setTextSize(22);menu.setBackground(shape(0xff39304f,50));LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(40),dp(42));mp.leftMargin=dp(4);toolbar.addView(menu,mp);
@@ -126,10 +126,10 @@ public class MainActivity extends Activity {
     private void addBottomNav(String selected){
         LinearLayout nav=row();nav.setBackgroundColor(panel);pad(nav,5,5,5,5);
         String[] labels={"◫\nЧаты","⌕\nПоиск","●\nПрофиль","⚙\nНастройки"};String[] keys={"chats","search","profile","settings"};
-        for(int i=0;i<keys.length;i++){final String key=keys[i];TextView item=text(labels[i],12,selected.equals(key)?Color.WHITE:muted,true);item.setGravity(Gravity.CENTER);item.setBackground(selected.equals(key)?shape(0xff39304f,14):shape(panel,14));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(56),1);lp.leftMargin=dp(2);lp.rightMargin=dp(2);nav.addView(item,lp);item.setOnClickListener(v->{if(key.equals("chats"))showChats();else if(key.equals("search"))showSearch();else if(key.equals("profile"))showProfile();else showSettings();});}
+        for(int i=0;i<keys.length;i++){final String key=keys[i];TextView item=text(labels[i],12,selected.equals(key)?0xff0077ff:muted,true);item.setGravity(Gravity.CENTER);item.setBackground(selected.equals(key)?shape(0xffe5f1ff,14):shape(panel,14));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(56),1);lp.leftMargin=dp(2);lp.rightMargin=dp(2);nav.addView(item,lp);item.setOnClickListener(v->{if(key.equals("chats"))showChats();else if(key.equals("search"))showSearch();else if(key.equals("profile"))showProfile();else showSettings();});}
         root.addView(nav,new LinearLayout.LayoutParams(-1,-2));
     }
-    private void showSearch(){activeChatId=null;base();header("Поиск",true);TextView hint=text("Найди человека по его Chatly ID",14,muted,false);pad(hint,18,18,18,8);root.addView(hint);LinearLayout line=row();pad(line,14,8,14,8);searchInput=new EditText(this);searchInput.setSingleLine(true);searchInput.setHint("Например, dimasitokhov");searchInput.setTextColor(Color.WHITE);searchInput.setHintTextColor(muted);searchInput.setBackground(shape(panel,14));pad(searchInput,12,0,12,0);line.addView(searchInput,new LinearLayout.LayoutParams(0,dp(50),1));Button find=button("Найти");LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(82),dp(50));p.leftMargin=dp(8);line.addView(find,p);root.addView(line);statusView=text("Введи Chatly ID без @",13,muted,false);pad(statusView,18,12,18,12);root.addView(statusView);find.setOnClickListener(v->startChatWithUsername());addBottomNav("search");}
+    private void showSearch(){activeChatId=null;base();header("Поиск",true);TextView hint=text("Найди друзей по Chatly ID",14,muted,false);pad(hint,18,18,18,8);root.addView(hint);LinearLayout line=row();pad(line,14,8,14,8);searchInput=new EditText(this);searchInput.setSingleLine(true);searchInput.setHint("Поиск по имени или Chatly ID");searchInput.setTextColor(Color.WHITE);searchInput.setHintTextColor(muted);searchInput.setBackground(shape(panel,14));pad(searchInput,12,0,12,0);line.addView(searchInput,new LinearLayout.LayoutParams(0,dp(50),1));Button find=button("Найти");LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(82),dp(50));p.leftMargin=dp(8);line.addView(find,p);root.addView(line);statusView=text("Введи Chatly ID без @",13,muted,false);pad(statusView,18,12,18,12);root.addView(statusView);find.setOnClickListener(v->startChatWithUsername());addBottomNav("search");}
     private void showProfile(){activeChatId=null;base();header("Профиль",true);LinearLayout content=column();pad(content,20,20,20,20);content.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);ImageView avatar=new ImageView(this);avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);avatar.setBackground(shape(0xff39304f,100));avatar.setClipToOutline(true);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(116),dp(116));ap.bottomMargin=dp(12);content.addView(avatar,ap);TextView username=text("Загрузка профиля…",19,Color.WHITE,true);username.setGravity(Gravity.CENTER);content.addView(username);TextView email=text(auth.getCurrentUser()!=null&&auth.getCurrentUser().getEmail()!=null?auth.getCurrentUser().getEmail():"Chatly ID",13,muted,false);email.setGravity(Gravity.CENTER);content.addView(email);Button change=button("Изменить аватарку");LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(48));cp.topMargin=dp(20);content.addView(change,cp);change.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(Intent.createChooser(i,"Выбрать аватарку"),PICK_AVATAR);});Button logout=button("Выйти из аккаунта");LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48));lp.topMargin=dp(10);content.addView(logout,lp);logout.setOnClickListener(v->logoutNow());root.addView(content,new LinearLayout.LayoutParams(-1,0,1));addBottomNav("profile");String uid=auth.getUid();db.collection("users").document(uid).get().addOnSuccessListener(doc->{if(doc.exists()){String n=doc.getString("username");username.setText(n==null?"Профиль Chatly":"@"+n);String photo=doc.getString("photoURL");if(photo!=null&&!photo.isEmpty())loadAvatar(avatar,photo);}else username.setText("Профиль не найден");}).addOnFailureListener(e->username.setText("Не удалось загрузить профиль: "+friendlyError(e)));}
     private void loadAvatar(ImageView view,String url){new Thread(()->{try{Bitmap bitmap=BitmapFactory.decodeStream(new URL(url).openStream());if(bitmap!=null)runOnUiThread(()->view.setImageBitmap(bitmap));}catch(Exception ignored){}}).start();}
     private String friendlyError(Exception e){String m=e==null?"":String.valueOf(e.getLocalizedMessage());String lower=m.toLowerCase(Locale.ROOT);if(lower.contains("offline")||lower.contains("unavailable")||lower.contains("network"))return "Клиент не подключён к Firebase. Проверь интернет и повтори попытку.";if(lower.contains("permission_denied")||lower.contains("permission denied"))return "Firebase отклонил доступ. Нужно проверить правила Firestore.";return m.isEmpty()?"Неизвестная ошибка":m;}
@@ -155,17 +155,17 @@ public class MainActivity extends Activity {
         String accountName=user.getEmail()==null?"Аккаунт Chatly":user.getEmail();
         db.collection("users").document(user.getUid()).get().addOnSuccessListener(p->{if(p.exists()&&p.getString("username")!=null){}});
         header("Chatly",false);
-        TextView sub=text("Аккаунт: "+accountName,12,muted,false);pad(sub,18,8,18,8);root.addView(sub);
+        TextView sub=text("Ваши сообщения и друзья",12,muted,false);pad(sub,18,8,18,8);root.addView(sub);
 
         LinearLayout searchRow=row();pad(searchRow,14,8,14,8);
-        searchInput=new EditText(this);searchInput.setSingleLine(true);searchInput.setHint("Найти по Chatly ID");
+        searchInput=new EditText(this);searchInput.setSingleLine(true);searchInput.setHint("Поиск");
         searchInput.setTextColor(-1);searchInput.setHintTextColor(muted);searchInput.setBackground(shape(panel,14));pad(searchInput,12,0,12,0);
         searchRow.addView(searchInput,new LinearLayout.LayoutParams(0,dp(50),1));
         Button find=button("Найти");LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(dp(86),dp(50));fp.leftMargin=dp(8);searchRow.addView(find,fp);
         find.setOnClickListener(v->startChatWithUsername());
         root.addView(searchRow,new LinearLayout.LayoutParams(-1,-2));
 
-        TextView section=text("Сообщения",18,-1,true);pad(section,18,12,18,8);root.addView(section);
+        TextView section=text("Чаты",20,0xff222222,true);pad(section,18,12,18,8);root.addView(section);
         statusView=text("Загружаем чаты…",13,muted,false);pad(statusView,18,4,18,8);root.addView(statusView);
         scroll=new ScrollView(this);body=column();pad(body,16,4,16,16);scroll.addView(body);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -212,11 +212,11 @@ public class MainActivity extends Activity {
     private void openChatForUser(String username,String targetUid){if(targetUid.equals(auth.getUid())){statusView.setText("Это твой собственный аккаунт.");return;}List<String> ids=new ArrayList<>(Arrays.asList(auth.getUid(),targetUid));Collections.sort(ids);String id=ids.get(0)+"__"+ids.get(1);DocumentReference ref=db.collection("chats").document(id);db.runTransaction(tx->{DocumentSnapshot d=tx.get(ref);if(!d.exists()){Map<String,Object> data=new HashMap<>();data.put("members",ids);data.put("createdAt",FieldValue.serverTimestamp());tx.set(ref,data);}return null;}).addOnSuccessListener(v->openChat(id,targetUid,username)).addOnFailureListener(e->statusView.setText("Не удалось открыть чат: "+friendlyError(e)));}
 
     private void addChatRow(DocumentSnapshot chat,String otherUid){
-        LinearLayout item=row();pad(item,10,11,10,11);item.setBackground(shape(panel,16));
+        LinearLayout item=row();pad(item,10,12,10,12);item.setBackground(shape(panel,16));
         ImageView avatar=new ImageView(this);avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);avatar.setBackground(shape(purple,17));avatar.setClipToOutline(true);
-        item.addView(avatar,new LinearLayout.LayoutParams(dp(52),dp(52)));
+        item.addView(avatar,new LinearLayout.LayoutParams(dp(56),dp(56)));
         LinearLayout details=column();pad(details,13,0,0,0);
-        TextView title=text("@Chatly ID",16,-1,true);TextView preview=text(chat.getString("lastMessage")==null?"Начни общение":chat.getString("lastMessage"),13,muted,false);
+        TextView title=text("@Chatly ID",16,0xff222222,true);TextView preview=text(chat.getString("lastMessage")==null?"Начни общение":chat.getString("lastMessage"),14,muted,false);
         details.addView(title);details.addView(preview);item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
         db.collection("users").document(otherUid).get().addOnSuccessListener(profile->{if(profile.exists()){String n=profile.getString("username");if(n!=null)title.setText("@"+n);String photo=profile.getString("photoURL");if(photo!=null&&!photo.isEmpty())loadAvatar(avatar,photo);}});
         LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(-1,-2);ip.bottomMargin=dp(8);body.addView(item,ip);
@@ -233,8 +233,8 @@ public class MainActivity extends Activity {
         LinearLayout options=row();pad(options,10,2,10,2);options.setBackgroundColor(panel);effectSpinner=new Spinner(this);effectSpinner.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Обычный","Голограмма","Свечение","Искры","Неон"}));effectSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> a){}public void onItemSelected(android.widget.AdapterView<?> a,View v,int p,long id){selectedEffect=new String[]{"none","hologram","glow","sparkle","neon"}[p];}});expirySpinner=new Spinner(this);expirySpinner.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Без таймера","1 мин","1 час","24 часа"}));expirySpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> a){}public void onItemSelected(android.widget.AdapterView<?> a,View v,int p,long id){selectedExpiry=p==1?60:p==2?3600:p==3?86400:0;}});options.addView(effectSpinner,new LinearLayout.LayoutParams(0,dp(42),1));options.addView(expirySpinner,new LinearLayout.LayoutParams(0,dp(42),1));root.addView(options,new LinearLayout.LayoutParams(-1,-2));
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout composer=row();pad(composer,10,9,10,9);composer.setBackgroundColor(panel);
-        messageInput=new EditText(this);messageInput.setSingleLine(true);messageInput.setHint("Напишите сообщение…");
-        messageInput.setTextColor(-1);messageInput.setHintTextColor(muted);messageInput.setBackground(shape(0xff292342,18));pad(messageInput,14,0,14,0);
+        messageInput=new EditText(this);messageInput.setSingleLine(true);messageInput.setHint("Сообщение…");
+        messageInput.setTextColor(-1);messageInput.setHintTextColor(muted);messageInput.setBackground(shape(0xfff0f2f5,22));pad(messageInput,14,0,14,0);
         composer.addView(messageInput,new LinearLayout.LayoutParams(0,dp(48),1));
         Button send=button("➤");send.setTextSize(18);LinearLayout.LayoutParams sendp=new LinearLayout.LayoutParams(dp(54),dp(48));sendp.leftMargin=dp(8);
         composer.addView(send,sendp);root.addView(composer,new LinearLayout.LayoutParams(-1,-2));send.setOnClickListener(v->sendMessage());
@@ -247,8 +247,8 @@ public class MainActivity extends Activity {
             messages.sort((a,b)->{Timestamp ta=a.getTimestamp("createdAt"),tb=b.getTimestamp("createdAt");long x=ta==null?0:ta.toDate().getTime(),y=tb==null?0:tb.toDate().getTime();return Long.compare(x,y);});
             for(DocumentSnapshot m:messages){
                 boolean mine=auth.getUid().equals(m.getString("uid"));
-                String message=m.getString("text");if(message==null){String mediaUrl=m.getString("imageUrl");if(mediaUrl!=null&&!mediaUrl.isEmpty()){boolean videoMedia=mediaUrl.contains("/video/upload/");LinearLayout mediaLine=row();mediaLine.setGravity(mine?Gravity.RIGHT:Gravity.LEFT);if(videoMedia){TextView media=text("🎬 Видео · открыть",14,Color.WHITE,true);pad(media,14,12,14,12);media.setBackground(shape(mine?0xff6130c9:panel,18));media.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(mediaUrl)));}catch(Exception e){toast("Не удалось открыть видео");}});mediaLine.addView(media,new LinearLayout.LayoutParams(-2,-2));}else{ImageView photo=new ImageView(this);photo.setScaleType(ImageView.ScaleType.CENTER_INSIDE);photo.setBackground(shape(mine?0xff30204f:panel,16));photo.setImageDrawable(null);photo.setContentDescription("Фотография в сообщении");LinearLayout.LayoutParams photoParams=new LinearLayout.LayoutParams(dp(240),dp(190));photoParams.bottomMargin=dp(2);mediaLine.addView(photo,photoParams);loadChatPhoto(photo,mediaUrl,false);photo.setOnClickListener(v->showPhotoViewer(mediaUrl));}LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(-1,-2);mlp.bottomMargin=dp(8);body.addView(mediaLine,mlp);}continue;}
-                TextView bubble=text(message,15,Color.WHITE,false);pad(bubble,14,10,14,10);bubble.setBackground(shape(mine?0xff6130c9:panel,18));
+                String message=m.getString("text");if(message==null){String mediaUrl=m.getString("imageUrl");if(mediaUrl!=null&&!mediaUrl.isEmpty()){boolean videoMedia=mediaUrl.contains("/video/upload/");LinearLayout mediaLine=row();mediaLine.setGravity(mine?Gravity.RIGHT:Gravity.LEFT);if(videoMedia){TextView media=text("🎬 Видео · открыть",14,Color.WHITE,true);pad(media,14,12,14,12);media.setBackground(shape(mine?0xff0077ff:0xffe5e7eb,18));if(!mine)media.setTextColor(0xff222222);media.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(mediaUrl)));}catch(Exception e){toast("Не удалось открыть видео");}});mediaLine.addView(media,new LinearLayout.LayoutParams(-2,-2));}else{ImageView photo=new ImageView(this);photo.setScaleType(ImageView.ScaleType.CENTER_INSIDE);photo.setBackground(shape(mine?0xff30204f:panel,16));photo.setImageDrawable(null);photo.setContentDescription("Фотография в сообщении");LinearLayout.LayoutParams photoParams=new LinearLayout.LayoutParams(dp(240),dp(190));photoParams.bottomMargin=dp(2);mediaLine.addView(photo,photoParams);loadChatPhoto(photo,mediaUrl,false);photo.setOnClickListener(v->showPhotoViewer(mediaUrl));}LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(-1,-2);mlp.bottomMargin=dp(8);body.addView(mediaLine,mlp);}continue;}
+                TextView bubble=text(message,15,Color.WHITE,false);pad(bubble,14,10,14,10);if(!mine)bubble.setTextColor(0xff222222);bubble.setBackground(shape(mine?0xff0077ff:0xffe5e7eb,18));
                 LinearLayout line=row();line.setGravity(mine?Gravity.RIGHT:Gravity.LEFT);line.addView(bubble,new LinearLayout.LayoutParams(-2,-2));
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);body.addView(line,lp);
             }
