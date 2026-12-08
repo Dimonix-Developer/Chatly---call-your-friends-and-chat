@@ -53,7 +53,7 @@ public class CallOngoingService extends Service {
         String displayName = (remoteName == null || remoteName.trim().isEmpty()) ? "Собеседник" : remoteName;
 
         Intent open = new Intent(this, CallActivity.class);
-        open.putExtra("outgoing", false);
+        open.putExtra("outgoing", intent.getBooleanExtra("outgoing", false));
         open.putExtra("callId", currentCallId);
         open.putExtra("chatId", chatId);
         open.putExtra("remoteUid", remoteUid);
