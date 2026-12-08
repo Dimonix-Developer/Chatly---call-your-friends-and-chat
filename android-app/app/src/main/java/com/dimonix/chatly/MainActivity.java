@@ -1,88 +1,21 @@
 package com.dimonix.chatly;
-
-import android.app.Activity;
-import android.os.Bundle;
-import android.webkit.CookieManager;
-import android.webkit.WebChromeClient;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
-import android.webkit.WebSettings;
-import android.view.KeyEvent;
-import android.content.Intent;
-import android.net.Uri;
-
-public class MainActivity extends Activity {
-    private static final String CHATLY_URL =
-        "https://dimonix-developer.github.io/Chatly---call-your-friends-and-chat/";
-    private WebView webView;
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-
-        webView = new WebView(this);
-        setContentView(webView);
-
-        WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
-        settings.setLoadsImagesAutomatically(true);
-        settings.setJavaScriptCanOpenWindowsAutomatically(true);
-        settings.setSupportMultipleWindows(false);
-        settings.setMediaPlaybackRequiresUserGesture(true);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-
-        CookieManager cookies = CookieManager.getInstance();
-        cookies.setAcceptCookie(true);
-        cookies.setAcceptThirdPartyCookies(webView, true);
-
-        webView.setWebChromeClient(new WebChromeClient());
-        webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                Uri uri = Uri.parse(url);
-                String host = uri.getHost();
-                if (host != null && (host.equals("dimonix-developer.github.io")
-                        || host.endsWith(".firebaseapp.com")
-                        || host.equals("accounts.google.com"))) {
-                    return false;
-                }
-                if ("https".equals(uri.getScheme())) {
-                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                    return true;
-                }
-                return true;
-            }
-        });
-
-        if (savedInstanceState == null) {
-            webView.loadUrl(CHATLY_URL);
-        } else {
-            webView.restoreState(savedInstanceState);
-        }
-    }
-
-    @Override
-    public void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        webView.saveState(outState);
-    }
-
-    @Override
-    public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_BACK && webView.canGoBack()) {
-            webView.goBack();
-            return true;
-        }
-        return super.onKeyDown(keyCode, event);
-    }
-
-    @Override
-    protected void onDestroy() {
-        if (webView != null) {
-            webView.destroy();
-        }
-        super.onDestroy();
-    }
+import android.app.*;import android.os.*;import android.graphics.Color;import android.graphics.Typeface;import android.graphics.drawable.GradientDrawable;import android.view.*;import android.widget.*;
+public class MainActivity extends Activity{
+ int bg=0xff090818,panel=0xff17132f,purple=0xff7838ff,muted=0xffaaa0d0; LinearLayout list,root;
+ int dp(float x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
+ GradientDrawable shape(int c,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));return d;}
+ TextView t(String s,int z,int c,boolean b){TextView v=new TextView(this);v.setText(s);v.setTextSize(z);v.setTextColor(c);if(b)v.setTypeface(null,Typeface.BOLD);v.setGravity(Gravity.CENTER_VERTICAL);return v;}
+ LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;} LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
+ void pad(View v,int a,int b,int c,int d){v.setPadding(dp(a),dp(b),dp(c),dp(d));}
+ void toast(String s){Toast.makeText(this,s,0).show();}
+ public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);home();}
+ void home(){root=col();root.setBackgroundColor(bg);ScrollView sc=new ScrollView(this);list=col();pad(list,18,14,18,18);sc.addView(list);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
+ LinearLayout h=row();TextView brand=t("◈  Chatly",28,-1,true);h.addView(brand,new LinearLayout.LayoutParams(0,dp(54),1));TextView plus=t("＋",28,-1,true);plus.setGravity(17);plus.setBackground(shape(purple,16));h.addView(plus,new LinearLayout.LayoutParams(dp(50),dp(48)));list.addView(h);plus.setOnClickListener(v->toast("Новый чат"));
+ list.addView(t("Твои друзья всегда рядом",14,muted,false));TextView search=t("⌕   Поиск чатов и друзей",15,muted,false);pad(search,16,0,16,0);search.setBackground(shape(panel,16));LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(50));sp.topMargin=dp(18);list.addView(search,sp);
+ LinearLayout tabs=row();pad(tabs,0,16,0,16);String[] ts={"Все чаты","Друзья","Группы","Каналы"};for(int i=0;i<ts.length;i++){TextView q=t(ts[i],13,i==0?-1:muted,i==0);pad(q,11,9,11,9);if(i==0)q.setBackground(shape(purple,20));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.rightMargin=dp(5);tabs.addView(q,p);}list.addView(tabs);
+ list.addView(t("ВАШИ ЧАТЫ",12,muted,true));chat("👥","Друзья","Отлично! ✨","21:42","3",0xff5e39ff);chat("📣","Chaterr","Новый пост! 🔥","20:30","1",0xffe72f91);chat("👾","Максим","Привет!","19:15","",0xff286bff);chat("🎮","Игровой чат","Кто играет в Minecraft?","18:22","5",0xff4654f4);chat("♡","Аня","Спасибо! 💜","17:50","",0xffd64b9b);
+ LinearLayout premium=col();pad(premium,16,15,16,15);premium.setBackground(shape(0xff291754,20));premium.addView(t("👑  Chatly Premium",17,-1,true));premium.addView(t("Больше возможностей для общения",13,muted,false));LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.topMargin=dp(18);list.addView(premium,pp);
+ LinearLayout nav=row();nav.setBackground(shape(panel,22));String[] ns={"●\nЧаты","♙\nКонтакты","◉\nПрофиль"};for(String n:ns){TextView q=t(n,13,n.startsWith("●")?0xffc19bff:muted,true);q.setGravity(17);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(64),1);nav.addView(q,p);q.setOnClickListener(v->toast(n.replace("\n"," ")));}pad(nav,5,4,5,4);root.addView(nav,new LinearLayout.LayoutParams(-1,dp(72)));
+ }
+ void chat(String em,String name,String msg,String time,String count,int color){LinearLayout item=row();pad(item,0,12,0,12);TextView av=t(em,23,-1,true);av.setGravity(17);av.setBackground(shape(color,18));item.addView(av,new LinearLayout.LayoutParams(dp(54),dp(54)));LinearLayout info=col();pad(info,13,0,0,0);info.addView(t(name,16,-1,true));info.addView(t(msg,13,muted,false));item.addView(info,new LinearLayout.LayoutParams(0,-2,1));LinearLayout right=col();right.setGravity(Gravity.RIGHT);right.addView(t(time,11,muted,false));if(!count.isEmpty()){TextView badge=t(count,12,-1,true);badge.setGravity(17);badge.setBackground(shape(purple,20));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(23),dp(23));bp.topMargin=dp(5);right.addView(badge,bp);}item.addView(right);list.addView(item);View line=new View(this);line.setBackgroundColor(0xff282342);list.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));item.setOnClickListener(v->toast("Чат "+name+" подключим к сообщениям"));}
 }
