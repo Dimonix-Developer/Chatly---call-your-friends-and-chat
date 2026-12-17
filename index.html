@@ -750,18 +750,22 @@ function stopIncomingChats(){
 function refreshIncomingChatItem(chatId){
   const state=incomingChatStates.get(chatId);if(!state)return;
   const messages=state.messages||[];
+  const ordered=[...messages].sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
+  const latest=ordered[0]||null;
   const incoming=messages.filter(m=>m.uid!==auth.currentUser?.uid);
-  if(!incoming.length){
-    incomingChatItems=incomingChatItems.filter(x=>x.chatId!==chatId);
-    renderRecent();return;
-  }
   const readAt=state.chatData?.lastReadBy?.[auth.currentUser.uid]?.toMillis?.()||0;
   const unread=incoming.filter(m=>{
-    const created=m.createdAt?.toMillis?.();
-    return !readAt || !created || created>readAt;
+    const created=m.createdAt?.toMillis?.()||0;
+    return !readAt||!created||created>readAt;
   }).length;
-  const item={uid:state.otherUid,username:state.username||"пользователь",unreadCount:unread,hasIncoming:true,chatId};
+  const preview=!latest?(state.chatData?.lastMessage||"Пока нет сообщений"):
+    latest.type==="image"?(String(latest.imageUrl||"").includes("/video/upload/")?"🎬 Видео":"📷 Фото"):
+    latest.type==="sharedPost"?"🎬 Публикация из Chaterr":
+    String(latest.text||"Сообщение").slice(0,100);
+  const activity=state.chatData?.lastMessageAt?.toMillis?.()||latest?.createdAt?.toMillis?.()||state.chatData?.createdAt?.toMillis?.()||0;
+  const item={uid:state.otherUid,username:state.username||"пользователь",unreadCount:unread,hasIncoming:incoming.length>0,hasConversation:true,preview,activity,chatId};
   incomingChatItems=[item,...incomingChatItems.filter(x=>x.chatId!==chatId)];
+  incomingChatItems.sort((a,b)=>(b.activity||0)-(a.activity||0));
   renderRecent();
 }
 function startIncomingChats(user){
@@ -838,7 +842,7 @@ async function renderRecent(){
   const merged=new Map();
   incomingChatItems.forEach(item=>merged.set(item.uid,item));
   recentCloudItems.forEach(item=>{if(!merged.has(item.uid))merged.set(item.uid,item);});
-  const recent=Array.from(merged.values());
+  const recent=Array.from(merged.values()).sort((a,b)=>(b.activity||0)-(a.activity||0));
   if(!recent.length){$("recentUsersStatus").textContent="Пока никто не писал. Найди пользователя выше.";return;}
   $("recentUsersStatus").textContent="Загружаем список…";
   for(const item of recent){
@@ -846,11 +850,15 @@ async function renderRecent(){
     try{
       const snap=await getDoc(doc(db,"users",item.uid));if(version!==recentVersion)return;
       const username=snap.exists()?(snap.data().username||item.username):item.username;
-      const subtitle=item.hasIncoming?(item.unreadCount>0?"Непрочитанных сообщений: "+item.unreadCount:"Входящие сообщения"):"Недавно искал";
+      const subtitle=item.hasConversation
+        ? ((item.unreadCount>0?"● "+item.unreadCount+" непрочитанных · ":"")+item.preview)
+        : "Недавно искал";
       addUserRow(list,username,item.uid,subtitle,snap.exists()?snap.data():{},item.unreadCount||0);
     }catch{
       if(version!==recentVersion)return;
-      const subtitle=item.hasIncoming?(item.unreadCount>0?"Непрочитанных сообщений: "+item.unreadCount:"Входящие сообщения"):"Недавно искал";
+      const subtitle=item.hasConversation
+        ? ((item.unreadCount>0?"● "+item.unreadCount+" непрочитанных · ":"")+item.preview)
+        : "Недавно искал";
       addUserRow(list,item.username,item.uid,subtitle,{},item.unreadCount||0);
     }
   }
