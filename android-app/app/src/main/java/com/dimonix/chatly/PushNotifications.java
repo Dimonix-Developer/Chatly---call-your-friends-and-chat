@@ -2,6 +2,7 @@ package com.dimonix.chatly;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import com.google.firebase.auth.FirebaseAuth;
@@ -22,8 +23,9 @@ public final class PushNotifications {
         }
     }
 
-    public static void registerToken() {
+    public static void registerToken(Context context) {
         if (FirebaseAuth.getInstance().getCurrentUser() == null) return;
+        ChatlyMessagePollWorker.schedule(context.getApplicationContext());
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> saveToken(token));
     }
 
