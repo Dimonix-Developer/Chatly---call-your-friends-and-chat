@@ -19,6 +19,7 @@ import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -58,20 +59,20 @@ public final class ChatlyMessagePollWorker extends Worker {
             SharedPreferences prefs = getApplicationContext()
                 .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
 
-            List<DocumentSnapshot> chats = db.collection("chats")
-                .whereArrayContains("members", myUid).get().get().getDocuments();
+            List<DocumentSnapshot> chatDocuments = Tasks.await(
+                db.collection("chats").whereArrayContains("members", myUid).get()).getDocuments();
 
-            for (DocumentSnapshot chat : chats) {
+            for (DocumentSnapshot chat : chatDocuments) {
                 if (isStopped()) return Result.retry();
                 String chatId = chat.getId();
                 String cursorKey = "cursor_" + chatId;
                 long cursor = prefs.getLong(cursorKey, System.currentTimeMillis() - 20 * 60 * 1000L);
 
-                List<DocumentSnapshot> messages = db.collection("chats").document(chatId)
+                List<DocumentSnapshot> messages = Tasks.await(db.collection("chats").document(chatId)
                     .collection("messages")
                     .whereGreaterThan("createdAt", new Timestamp(new Date(cursor)))
                     .orderBy("createdAt", Query.Direction.ASCENDING)
-                    .limit(50).get().get().getDocuments();
+                    .limit(50).get()).getDocuments();
 
                 if (messages.isEmpty()) continue;
 
@@ -88,7 +89,7 @@ public final class ChatlyMessagePollWorker extends Worker {
 
                 String senderName = "Новое сообщение";
                 if (otherUid != null) {
-                    DocumentSnapshot profile = db.collection("users").document(otherUid).get().get();
+                    DocumentSnapshot profile = Tasks.await(db.collection("users").document(otherUid).get());
                     String username = profile.getString("username");
                     if (username != null && !username.trim().isEmpty()) senderName = "@" + username;
                 }
