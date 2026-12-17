@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
         if(FirebaseApp.getApps(this).isEmpty())FirebaseApp.initializeApp(this);
         PushNotifications.ensurePermission(this);
         auth=FirebaseAuth.getInstance();db=FirebaseFirestore.getInstance();
-        if(auth.getCurrentUser()==null)showLogin();else { PushNotifications.registerToken(); String requestedChatId=getIntent().getStringExtra("openChatId"); if(requestedChatId!=null&&!requestedChatId.isEmpty())openChatById(requestedChatId);else showChats(); }
+        if(auth.getCurrentUser()==null)showLogin();else { PushNotifications.registerToken(this); String requestedChatId=getIntent().getStringExtra("openChatId"); if(requestedChatId!=null&&!requestedChatId.isEmpty())openChatById(requestedChatId);else showChats(); }
     }
     private void base(){
         root=column();root.setBackgroundColor(bg);setContentView(root);
@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
             auth.signInWithEmailAndPassword(e,p).addOnCompleteListener(task->{
                 login.setEnabled(true);
                 if(task.isSuccessful()){
-                    PushNotifications.registerToken();
+                    PushNotifications.registerToken(this);
                     toast("Вход выполнен");
                     showChats();
                 }else{
