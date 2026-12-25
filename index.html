@@ -119,6 +119,33 @@
   #chatUserAvatar { --avatar-size: 42px; }
 </style>
 
+
+<style id="chatly-custom-switches-style">
+#chatlySwitchSettings{margin-top:22px;padding-top:8px}
+#chatlySwitchSettings h3{margin-top:18px}
+.chatly-switch-field{display:flex;flex-direction:column;gap:8px;margin:12px 0;color:#e6e9f4;font-size:14px}
+.chatly-switch-field select,.chatly-switch-field input[type=color]{width:100%;min-height:44px;margin:0;padding:8px;border:1px solid #3a4762;border-radius:12px;background:#111827;color:#fff}
+.chatly-switch-preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
+.chatly-switch-preview,.chatly-custom-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid #ffffff20;border-radius:14px;background:#111722;color:#f5f7ff;font-size:13px}
+.chatly-switch-preview input,.chatly-custom-row input[type=checkbox]{position:absolute;opacity:0;width:1px!important;height:1px;margin:0;pointer-events:none}
+.chatly-switch-preview i,.chatly-custom-row .chatly-switch-track{position:relative;display:block;flex:0 0 48px;width:48px;height:28px;border-radius:30px;background:#454954;transition:background .22s ease;cursor:pointer}
+.chatly-switch-preview i:after,.chatly-custom-row .chatly-switch-track:after{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0005;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.chatly-switch-preview input:checked+i,.chatly-custom-row input:checked+.chatly-switch-track{background:var(--switch-color,#32c879)}
+.chatly-switch-preview input:checked+i:after,.chatly-custom-row input:checked+.chatly-switch-track:after{transform:translateX(20px)}
+.chatly-switch-preview[data-style=spring] input:checked+i:after,.chatly-switch-preview[data-style=spring] input:checked+.chatly-switch-track:after,.chatly-custom-row[data-style=spring] input:checked+.chatly-switch-track:after{transition:transform .48s cubic-bezier(.34,1.56,.64,1)}
+.chatly-switch-preview[data-style=elastic] input:checked+i:after,.chatly-custom-row[data-style=elastic] input:checked+.chatly-switch-track:after{transition:transform .58s cubic-bezier(.2,1.8,.4,1)}
+.chatly-switch-preview[data-style=pulse] input:checked+i,.chatly-custom-row[data-style=pulse] input:checked+.chatly-switch-track{box-shadow:0 0 0 5px color-mix(in srgb,var(--switch-color,#32c879) 20%,transparent)}
+.chatly-switch-preview[data-style=classic] i:after,.chatly-custom-row[data-style=classic] .chatly-switch-track:after{transition:none}
+.chatly-switch-preview input:focus-visible+i,.chatly-custom-row input:focus-visible+.chatly-switch-track{outline:2px solid #aebaff;outline-offset:3px}
+.chatly-custom-row{margin:9px 0}
+.chatly-custom-info{min-width:0;flex:1}
+.chatly-custom-info strong{display:block;overflow-wrap:anywhere}
+.chatly-custom-info small{display:block;margin-top:3px;color:#aab5cd;overflow-wrap:anywhere}
+.chatly-custom-actions{display:flex;align-items:center;gap:8px}
+.chatly-custom-actions button{width:auto!important;min-width:0!important;margin:0!important;padding:8px 10px!important;font-size:12px}
+@media(max-width:420px){.chatly-switch-preview-grid{grid-template-columns:1fr}.chatly-custom-row{align-items:flex-start}.chatly-custom-actions{flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.chatly-switch-preview i,.chatly-switch-preview i:after,.chatly-custom-row .chatly-switch-track,.chatly-custom-row .chatly-switch-track:after{transition:none!important}}
+</style>
 </head>
 <body>
 <div id="globalMaintenanceScreen" role="status" aria-live="polite"><div class="maintenanceCard"><div style="font-size:42px">🛠️</div><h1>Chatly на техническом обслуживании</h1><p>Мы временно проводим технические работы. Пожалуйста, зайди позже.</p></div></div>
@@ -234,6 +261,38 @@
       <input id="chatlyNewInterfaceToggle" type="checkbox" checked>
     </label>
     <p class="muted">Можно включить или отключить в любой момент. Настройка сохраняется на этом устройстве.</p>
+
+    <div id="chatlySwitchSettings" class="chatly-switch-settings">
+      <h3>🎚️ Переключатели</h3>
+      <p class="muted">Выбери анимацию и создай собственные переключатели для личных настроек.</p>
+      <label class="chatly-switch-field">Стиль по умолчанию
+        <select id="chatlyDefaultSwitchStyle">
+          <option value="smooth">Плавный</option>
+          <option value="spring">Пружина</option>
+          <option value="elastic">Резиновый</option>
+          <option value="pulse">С пульсацией</option>
+          <option value="classic">Классический</option>
+        </select>
+      </label>
+      <div class="chatly-switch-preview-grid" aria-label="Примеры переключателей">
+        <label class="chatly-switch-preview" data-style="smooth"><span>Плавный</span><input type="checkbox" checked><i></i></label>
+        <label class="chatly-switch-preview" data-style="spring"><span>Пружина</span><input type="checkbox"><i></i></label>
+        <label class="chatly-switch-preview" data-style="elastic"><span>Резиновый</span><input type="checkbox" checked><i></i></label>
+        <label class="chatly-switch-preview" data-style="pulse"><span>Пульсация</span><input type="checkbox"><i></i></label>
+        <label class="chatly-switch-preview" data-style="classic"><span>Классический</span><input type="checkbox" checked><i></i></label>
+      </div>
+      <hr>
+      <h3>＋ Мои переключатели</h3>
+      <input id="chatlyCustomSwitchName" maxlength="36" placeholder="Название, например: Тихий режим">
+      <input id="chatlyCustomSwitchDescription" maxlength="90" placeholder="Описание (необязательно)">
+      <label class="chatly-switch-field">Цвет включённого состояния
+        <input id="chatlyCustomSwitchColor" type="color" value="#32c879">
+      </label>
+      <button id="chatlyAddCustomSwitch" type="button">＋ Добавить переключатель</button>
+      <p id="chatlyCustomSwitchStatus" class="muted" role="status" aria-live="polite"></p>
+      <div id="chatlyCustomSwitchList"></div>
+      <p class="muted">Свои переключатели сохраняются на этом устройстве и пока служат личными настройками Chatly — они не запускают произвольный код и не меняют функции приложения автоматически.</p>
+    </div>
 
     <p>Привяжи Google или номер телефона к этому аккаунту Chatly.</p>
     <div id="linkedMethods"></div>
@@ -1649,6 +1708,45 @@ body:not(.chatly-new-interface) button:focus-visible {
 #chatlyRefreshStatus{font-size:13px;color:#e5e5e8;min-height:20px}
 @media(max-width:899px){#chatlyRefreshButton{font-size:12px;padding:8px 9px!important}.chatly-refresh-card{padding:26px 18px 22px}}
 </style>
+
+<script id="chatly-custom-switches-script">
+(() => {
+  const KEY="chatly_custom_switches_v1",STYLE_KEY="chatly_custom_switch_style_v1";
+  const $=id=>document.getElementById(id);
+  const list=$("chatlyCustomSwitchList"),add=$("chatlyAddCustomSwitch"),name=$("chatlyCustomSwitchName");
+  if(!list||!add||!name)return;
+  const allowed=["smooth","spring","elastic","pulse","classic"];
+  const read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(v)?v.filter(x=>x&&typeof x.id==="string"&&typeof x.name==="string"):[];}catch(e){return[];}};
+  let items=read();
+  const defaultStyle=$("chatlyDefaultSwitchStyle");
+  if(defaultStyle){defaultStyle.value=allowed.includes(localStorage.getItem(STYLE_KEY))?localStorage.getItem(STYLE_KEY):"smooth";defaultStyle.addEventListener("change",()=>{localStorage.setItem(STYLE_KEY,defaultStyle.value);document.querySelectorAll(".chatly-switch-preview").forEach(el=>{el.dataset.style=defaultStyle.value;});});}
+  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(items));return true;}catch(e){$("chatlyCustomSwitchStatus").textContent="Не удалось сохранить. Возможно, память браузера заполнена.";return false;}};
+  function render(){
+    list.replaceChildren();
+    if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="Пока нет своих переключателей.";list.appendChild(empty);return;}
+    items.forEach(item=>{
+      const row=document.createElement("div");row.className="chatly-custom-row";row.dataset.style=allowed.includes(item.style)?item.style:"smooth";row.style.setProperty("--switch-color",/^#[0-9a-f]{6}$/i.test(item.color||"")?item.color:"#32c879");
+      const info=document.createElement("div");info.className="chatly-custom-info";
+      const title=document.createElement("strong");title.textContent=item.name;info.appendChild(title);
+      if(item.description){const desc=document.createElement("small");desc.textContent=item.description;info.appendChild(desc);}
+      const actions=document.createElement("div");actions.className="chatly-custom-actions";
+      const label=document.createElement("label");label.setAttribute("aria-label","Включить или выключить "+item.name);
+      const input=document.createElement("input");input.type="checkbox";input.checked=!!item.enabled;input.addEventListener("change",()=>{item.enabled=input.checked;save();});
+      const track=document.createElement("span");track.className="chatly-switch-track";label.append(input,track);
+      const del=document.createElement("button");del.type="button";del.className="secondary";del.textContent="Удалить";del.addEventListener("click",()=>{items=items.filter(x=>x.id!==item.id);save();render();});
+      actions.append(label,del);row.append(info,actions);list.appendChild(row);
+    });
+  }
+  add.addEventListener("click",()=>{
+    const title=name.value.trim();if(!title){$("chatlyCustomSwitchStatus").textContent="Сначала введи название.";name.focus();return;}
+    if(items.length>=30){$("chatlyCustomSwitchStatus").textContent="Можно создать не больше 30 переключателей.";return;}
+    items.push({id:"sw_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7),name:title,description:$("chatlyCustomSwitchDescription").value.trim(),color:$("chatlyCustomSwitchColor").value,style:defaultStyle?.value||"smooth",enabled:false});
+    if(save()){name.value="";$("chatlyCustomSwitchDescription").value="";$("chatlyCustomSwitchStatus").textContent="Переключатель добавлен.";render();}
+  });
+  document.querySelectorAll(".chatly-switch-preview").forEach(el=>{const input=el.querySelector("input");input.addEventListener("change",()=>{el.style.setProperty("--switch-color","#32c879");});});
+  render();
+})();
+</script>
 </body>
 </html>
 <!-- Chatly Pages publish refresh: 2026-12-03 -->
